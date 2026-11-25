@@ -92,8 +92,7 @@ def main() -> int:
     if args.replay:
         events = sources.iter_replay(args.replay, args.replay_interval)
     else:
-        port = args.serial or sources.find_espressif_port()
-        events = sources.iter_serial(port, args.baud)
+        events = sources.iter_serial(args.serial, args.baud)
 
     threading.Thread(target=_pump, args=(events,), daemon=True).start()
     print(f"[server] http://{args.host}:{args.port}/state", flush=True)

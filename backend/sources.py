@@ -33,44 +33,69 @@ def parse_line(text: str) -> dict | None:
         return {"t": "__bad_json__"}
 
 
-def find_espressif_port() -> str:
-    """按 Espressif 的 USB VID 找串口；找不到或有多个都直接报错。"""
+def find_espressif_port() -> str | None:
+    """按 Espressif 的 USB VID 找串口；找不到返回 None。"""
     from serial.tools import list_ports
 
-    candidates = [p for p in list_ports.comports() if p.vid == ESPRESSIF_VID]
+    candidates = [
+        p for p in list_ports.comports()
+        if p.vid == ESPRESSIF_VID
+    ]
+
     if len(candidates) == 1:
         return candidates[0].device
+
     if not candidates:
-        raise SystemExit("没有找到 ESP32 串口，请用 --serial COMx 指定")
+        return None
+
     devices = ", ".join(p.device for p in candidates)
-    raise SystemExit(f"检测到多个 ESP32 串口（{devices}），请用 --serial 指定")
+    print(f"[source] 检测到多个 ESP32 串口：{devices}，请只保留一个 Gateway", flush=True)
+    return None
 
 
-def iter_serial(port: str, baud: int = 115200):
-    """持续读串口，断线自动重连。"""
+def iter_serial(port: str | None = None, baud: int = 115200):
+    """持续寻找并读取串口；断线或未插入时自动重试。"""
     import serial
 
     while True:
+        current_port = port or find_espressif_port()
+
+        if current_port is None:
+            print("[source] 未检测到 ESP32，2 秒后重新搜索...", flush=True)
+            time.sleep(RECONNECT_DELAY)
+            continue
+
         try:
-            with serial.Serial(port, baud, timeout=1) as ser:
-                print(f"[source] 已连接 {port} @ {baud}", flush=True)
+            with serial.Serial(current_port, baud, timeout=1) as ser:
+                print(f"[source] 已连接 {current_port} @ {baud}", flush=True)
                 buf = b""
+
                 while True:
                     chunk = ser.read(4096)
                     if not chunk:
                         continue
+
                     buf += chunk
                     while b"\n" in buf:
                         line, buf = buf.split(b"\n", 1)
                         event = parse_line(line.decode("utf-8", "replace"))
                         if event is not None:
                             yield event
+
         except KeyboardInterrupt:
             return
-        except Exception as exc:      # 串口被拔 / 被占用 / 板子复位
-            print(f"[source] 串口断开：{exc}，{RECONNECT_DELAY:.0f} 秒后重连", flush=True)
+
+        except Exception as exc:
+            print(
+                f"[source] 串口断开：{exc}，{RECONNECT_DELAY:.0f} 秒后重新搜索",
+                flush=True
+            )
             time.sleep(RECONNECT_DELAY)
 
+            # 手动指定端口时继续尝试该端口；
+            # 自动检测模式则重新扫描所有 ESP32。
+            if port is not None:
+                continue
 
 def iter_replay(path: str, interval: float = 0.05):
     """按固定间隔回放录制文件，跑完即结束（服务继续用最后的状态对外提供）。"""

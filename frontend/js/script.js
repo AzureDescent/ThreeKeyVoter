@@ -3,7 +3,6 @@ async function fetchVoteData() {
   try {
     // Zhaoyan-ийн Backend сервер рүү хүсэлт явуулах
     const response = await fetch('http://127.0.0.1:8000/state');
-
     // Хэрэв сервер унтарсан байвал алдаа шидэх
     if (!response.ok) throw new Error("Сервер ажиллахгүй байна");
 
