@@ -1,0 +1,26 @@
+# ============================================================
+#  按键测试工程 — ESP32-S3 N16R8
+# ============================================================
+#  说明：sdkconfig 是本地生成文件，不入库；
+#        需要共享的配置放这里，clone 下来就一致。
+# ============================================================
+
+# ---- 目标芯片 ----
+CONFIG_IDF_TARGET="esp32s3"
+
+# ---- Flash ----
+# N16R8 = 16 MB Flash + 8 MB PSRAM（本测试不用 PSRAM，故不开启 SPIRAM）
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+
+# ---- 分区表 ----
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y
+
+# ---- 控制台 ----
+# 板子 USB-C 直连芯片原生 USB（USB-Serial/JTAG），
+# 插上 USB 后 Windows 枚举为 "USB 串行设备 (COMn)"，日志走这个口。
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# ---- 日志 ----
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
