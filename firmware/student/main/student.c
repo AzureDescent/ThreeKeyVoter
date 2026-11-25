@@ -41,6 +41,7 @@
 #include <driver/gpio.h>
 
 #include "tkv_protocol.h"
+#include "status_led.h"
 
 static const char *TAG = "student";
 
@@ -222,6 +223,10 @@ void app_main(void)
 
     keys_init();
     keys_init_state();
+
+    /* 板载 WS2812：绿色 1 Hz 闪烁，表示固件在运行 */
+    status_led_start_blink();
+
     xTaskCreate(heartbeat_task, "heartbeat", 2048, NULL, 5, NULL);
 
     for (;;) {

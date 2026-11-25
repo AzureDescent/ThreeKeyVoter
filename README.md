@@ -167,6 +167,7 @@ idf.py -C <项目目录> mcp-server
 | 实测 MAC（学生端样例） | `F8:5B:1B:9B:C9:E8`（每块板不同，以串口打印为准） |
 | 本机串口 | 以设备管理器为准（本机曾枚举为 `COM41`） |
 | 按键 | 按键模块，**按下输出高电平、释放输出低电平**，接 GPIO4/5/6 |
+| 板载 LED | **WS2812 RGB（GPIO48，RMT 驱动）**，学生端用作绿色 1 Hz 状态闪烁；旁边红色 PWR / 绿色 TX / 蓝色 RX 小灯是硬件直连指示灯，软件控制不了 |
 
 因为 USB-C 走的是原生 USB Serial/JTAG，两个工程的 `sdkconfig.defaults` 已经把控制台配成 `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`，`idf.py monitor` 直接就能看到输出。**注意要用标着 `USB` 的那个口，不是 UART 口。**
 
