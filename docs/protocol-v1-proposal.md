@@ -6,7 +6,7 @@
 | 作者 | 郭昭岩（@Tenlus） |
 | 日期 | 2026-10-25 |
 | 取代 | `docs/protocol.md` 的第 2、3 节（v0 草案） |
-| 实现状态 | 网关固件 ✅ 已实现 · PC 读取程序 ✅ 已更新 · 学生端固件 ⬜ 待李明轩 · 前端 无需改动 |
+| 实现状态 | 网关固件 ✅ 已实现 · PC 读取程序 ✅ 已更新 · 学生端固件 ✅ 已实现（ESP32-S3，2026-11-26）· 前端 无需改动 |
 
 ## 1. 为什么需要 v1
 
@@ -168,8 +168,8 @@ python backend\read_serial.py --port COM5 -v
 
 | 内容 | 文件 |
 | --- | --- |
-| 二进制包结构 | `firmware/gateway/main/gateway.c`（`vote_packet_t`） |
-| 节点表 / 去重 / 在线判定 | 同上（`node_t`、`handle_packet`、`check_offline`） |
+| 二进制包结构 / 协议版本 / 信道 / 投票枚举 | `firmware/common/include/tkv_protocol.h`（学生端、网关端共用） |
+| 节点表 / 去重 / 在线判定 | `firmware/gateway/main/gateway.c`（`node_t`、`handle_packet`、`check_offline`） |
 | 三类事件输出 | 同上（`emit_vote` / `emit_node` / `emit_gw`） |
 | 开关 | `firmware/gateway/main/Kconfig.projbuild` |
 | PC 端解析 | `backend/read_serial.py`（`handle_line`） |

@@ -32,7 +32,7 @@
   "C_Cpp.formatting": "disabled",
 
   // CMake Tools 不能用来配置 ESP-IDF 工程：
-  // ESP-IDF 的 CMakeLists 需要 IDF_PATH 和 riscv32-esp-elf 工具链在 PATH 上，
+  // ESP-IDF 的 CMakeLists 需要 IDF_PATH 和 xtensa-esp-elf 工具链在 PATH 上，
   // 而 VS Code 启动时并没有跑过 export.ps1，所以 configure 必然失败，
   // 还会生成假的配置干扰 IntelliSense。这里禁止它自动 configure。
   "cmake.configureOnOpen": false,

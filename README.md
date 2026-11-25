@@ -5,7 +5,7 @@
 ## 系统架构
 
 ```text
-学生端 ESP32-C3 × N              网关 ESP32-C3              PC               教室大屏
+学生端 ESP32-S3 × N              网关 ESP32-S3              PC               教室大屏
 ┌────────────┐                 ┌────────────┐         ┌────────────┐    ┌────────────┐
 │  3 个按键   │                 │  ESP-NOW   │         │   读串口    │    │   浏览器    │
 │  3 个 LED   │───ESP-NOW──────▶│  接收并转发  │──USB───▶│   解析并    │─HTTP▶│   实时显示  │
@@ -20,7 +20,7 @@
 
 | 环节 | 技术 | 目录 |
 | --- | --- | --- |
-| 按键采集 | ESP32-C3 + GPIO | `firmware/student/` |
+| 按键采集 | ESP32-S3 + GPIO | `firmware/student/` |
 | 无线汇聚 + USB 转发 | ESP-NOW + USB Serial | `firmware/gateway/` |
 | 解析与对外提供数据 | 待定 | `backend/` |
 | 界面展示 | 待定 | `frontend/` |
@@ -58,21 +58,21 @@ ThreeKeyVoter/
 | 项目 | 版本 | 说明 |
 | --- | --- | --- |
 | ESP-IDF | **v6.1** | 全队统一，不要各用各的 |
-| 目标芯片 | `esp32c3` | 写在各工程的 `sdkconfig.defaults` 里，不用每次 set-target |
+| 目标芯片 | `esp32s3`（ESP32-S3 N16R8） | 写在各工程的 `sdkconfig.defaults` 里，不用每次 set-target |
 
 选 v6.1 的原因：它是当前最新稳定版，支持周期长；而且**内建 `idf.py mcp-server`（AI Agent 支持）只在 v6.0 及以上才存在**，v5.5 分支永远不会有（v5.5 是维护分支）。
 
-## 当前状态（2026-10-09 实测）
+## 当前状态（2026-11-26 实测）
 
 | 项目 | 状态 |
 | --- | --- |
-| `firmware/student` 在 v6.1 下 `idf.py build` | ✅ 通过 |
-| `firmware/gateway` 在 v6.1 下 `idf.py build` | ✅ 通过 |
-| 两个固件烧录到 ESP32-C3 SuperMini（COM38） | ✅ 通过，flash 校验 OK |
-| 串口输出（USB Serial/JTAG 控制台） | ✅ 见到 `I (5069) student: alive` 心跳日志 |
-| `idf.py mcp-server` 子命令 | ✅ 已注册 |
+| `firmware/student`（esp32s3）在 v6.1 下 `idf.py build` | ✅ 通过，0 警告 |
+| `firmware/gateway`（esp32s3）在 v6.1 下 `idf.py build` | ✅ 通过，0 警告 |
+| 学生端固件烧录到 ESP32-S3 N16R8 | ✅ 启动正常，按键 / ESP-NOW 心跳日志正常 |
+| 网关端固件烧录到第二块 S3 | ⬜ 待有板子后验证 |
+| 按键测试工程 `firmware/button-test` | ✅ 实机验证（高电平有效按键） |
 
-也就是说：**环境、编译、烧录、串口四段全部打通**，可以直接开始写业务代码。
+两块板统一为 **ESP32-S3 N16R8**，协议 v1，按键「按下高电平、释放低电平」。
 
 ## 开发环境
 
@@ -91,16 +91,16 @@ eim install -i v6.1
 ```powershell
 git clone -b v6.1 --recursive https://github.com/espressif/esp-idf.git esp-idf-v6.1
 cd esp-idf-v6.1
-.\install.ps1 esp32c3        # 只装 ESP32-C3 需要的工具，省时间和磁盘
+.\install.ps1 esp32s3        # 只装 ESP32-S3 需要的工具，省时间和磁盘
 ```
 
-> 只装 `esp32c3` 一个 target 就够了，本项目只用 ESP32-C3。以后要用别的芯片，再跑一次 `install.ps1 <target>`。
+> 只装 `esp32s3` 一个 target 就够了，本项目只用 ESP32-S3。以后要用别的芯片，再跑一次 `install.ps1 <target>`。
 
-> **国内网络必读**：安装器要从 GitHub 拉工具链，其中 `riscv32-esp-elf` 单个压缩包就有 **919 MB**。直连经常下到一半断掉（本机实测在 505 MB 处失败）。先设镜像环境变量，走 Espressif 国内 CDN：
+> **国内网络必读**：安装器要从 GitHub 拉工具链，其中 `xtensa-esp-elf` 单个压缩包约 **400 MB**。直连经常下到一半断掉（本机实测在 505 MB 处失败）。先设镜像环境变量，走 Espressif 国内 CDN：
 >
 > ```powershell
 > $env:IDF_GITHUB_ASSETS = 'dl.espressif.cn/github_assets'
-> .\install.ps1 esp32c3
+> .\install.ps1 esp32s3
 > ```
 >
 > 本机实测：换国内镜像后 **4.7 分钟**装完。装完记得在同一终端 `export.ps1` 后验证 `idf.py --version` 输出 `ESP-IDF v6.1`。
@@ -121,7 +121,7 @@ cd esp-idf-v6.1
 . "D:\Dev\Espressif\export.ps1"
 ```
 
-> **不要手动把 `idf.py` 加进系统环境变量。** `idf.py` 只是入口，它还需要 `IDF_PATH`、`IDF_TOOLS_PATH`、工具链 PATH（`riscv32-esp-elf`、cmake、ninja…）和正确的 Python 虚拟环境。只把 `idf.py` 加进 PATH，`idf.py build` 时照样会报找不到工具链。
+> **不要手动把 `idf.py` 加进系统环境变量。** `idf.py` 只是入口，它还需要 `IDF_PATH`、`IDF_TOOLS_PATH`、工具链 PATH（`xtensa-esp-elf`、cmake、ninja…）和正确的 Python 虚拟环境。只把 `idf.py` 加进 PATH，`idf.py build` 时照样会报找不到工具链。
 
 ### 3. 本机参考环境（仅为示例，队友请按自己机器修改）
 
@@ -129,7 +129,7 @@ cd esp-idf-v6.1
 | --- | --- |
 | ESP-IDF 源码 | `D:\Dev\Espressif`（v6.1） |
 | 工具链目录（`IDF_TOOLS_PATH`） | `D:\Dev\Espressif-Tool\Espressif` |
-| 编译器 | GCC 15.2（`riscv32-esp-elf` esp-15.2.0；v6.0 起从 14.2 升级） |
+| 编译器 | GCC 15.2（`xtensa-esp-elf` esp-15.2.0；v6.0 起从 14.2 升级） |
 | 默认 C 标准 | `gnu23` |
 
 ## AI Agent 支持（可选）
@@ -154,20 +154,21 @@ idf.py -C <项目目录> mcp-server
 
 ## 硬件
 
-**ESP32-C3 SuperMini** —— 以下为本仓库实测数据（2026-10-09）：
+**ESP32-S3 N16R8** —— 学生端 / 网关端同型号（2026-11-26 实测，学生端板）：
 
 | 项目 | 值 |
 | --- | --- |
-| 芯片 | ESP32-C3 (QFN32)，revision v0.4 |
-| Flash | 4 MB 嵌入式（XMC） |
+| 芯片 | ESP32-S3 (QFN56)，revision v0.2，双核 240 MHz |
+| Flash | 16 MB |
+| PSRAM | 8 MB（板载封装；当前固件未启用） |
 | 晶振 | 40 MHz |
-| USB | **USB-Serial/JTAG（原生 USB，GPIO18/19）** |
-| 板载 LED | GPIO8（蓝灯，**低电平点亮**） |
-| BOOT 键 | GPIO9 |
-| 实测 MAC | `80:53:e0:a3:76:98` |
-| 本机串口 | `COM38`（其余 COM 口是蓝牙虚拟串口，别选错） |
+| USB | **USB-Serial/JTAG（原生 USB）**，板上另有一个 USB-UART 口 |
+| BOOT 键 | GPIO0 |
+| 实测 MAC（学生端样例） | `F8:5B:1B:9B:C9:E8`（每块板不同，以串口打印为准） |
+| 本机串口 | 以设备管理器为准（本机曾枚举为 `COM41`） |
+| 按键 | 按键模块，**按下输出高电平、释放输出低电平**，接 GPIO4/5/6 |
 
-因为 USB-C 走的是原生 USB Serial/JTAG，两个工程的 `sdkconfig.defaults` 已经把控制台配成 `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`，`idf.py monitor` 直接就能看到输出。
+因为 USB-C 走的是原生 USB Serial/JTAG，两个工程的 `sdkconfig.defaults` 已经把控制台配成 `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`，`idf.py monitor` 直接就能看到输出。**注意要用标着 `USB` 的那个口，不是 UART 口。**
 
 ## 编译 / 烧录 / 监视
 
@@ -176,12 +177,12 @@ idf.py -C <项目目录> mcp-server
 
 cd firmware\student
 idf.py build
-idf.py -p COM38 flash monitor    # 退出 monitor 按 Ctrl+]
+idf.py -p COM41 flash monitor    # COM41 换成实际端口（USB 串行设备）；退出按 Ctrl+]
 ```
 
-网关工程把 `student` 换成 `gateway` 即可。
+网关工程把 `student` 换成 `gateway` 即可。目标芯片已经写进各自的 `sdkconfig.defaults`（`esp32s3`），正常情况下不需要再 `set-target`。
 
-> **烧录提示**：v6.1 起 `idf.py flash` 默认是「快速重刷」——只写变化的 flash 区域，写完会校验，校验失败才全量重写。平时开发这么用很快；但**换新板子、芯片被擦干净、或者烧录行为可疑时**，用 `idf.py -p COM38 flash -a monitor` 强制全量写入。
+> **烧录提示**：v6.1 起 `idf.py flash` 默认是「快速重刷」——只写变化的 flash 区域，写完会校验，校验失败才全量重写。平时开发这么用很快；但**换新板子、芯片被擦干净、或者烧录行为可疑时**，用 `idf.py -p COM41 flash -a monitor` 强制全量写入。
 
 ## 写代码时的两个 v6 注意事项
 
@@ -211,7 +212,7 @@ idf.py -p COM38 flash monitor    # 退出 monitor 按 Ctrl+]
 
 | 文件 | 作用 |
 | --- | --- |
-| `firmware/student/.clangd`、`firmware/gateway/.clangd` | 告诉 clangd 用哪个编译数据库、目标是 RISC-V |
+| `firmware/student/.clangd`、`firmware/gateway/.clangd` | 告诉 clangd 用哪个编译数据库、目标是 Xtensa（ESP32-S3） |
 | `.vscode/settings.json` | 关掉会和 clangd 抢活的引擎（C/C++ 扩展、CMake Tools 自动 configure） |
 | `.vscode/extensions.json` | 推荐 clangd，不建议装 C/C++ 扩展 |
 
@@ -227,17 +228,19 @@ idf.py -p COM38 flash monitor    # 退出 monitor 按 Ctrl+]
 
 **改了 `.clangd` 不生效**：命令面板执行 `clangd: Restart language server`。
 
-**为什么 CMake Tools 不能用**：ESP-IDF 的 `CMakeLists.txt` 依赖 `IDF_PATH` 和 `riscv32-esp-elf` 工具链在 PATH 上，而 VS Code 启动时并没有跑过 `export.ps1`，所以 configure 必然失败，还会留下假的配置干扰 IntelliSense。`.vscode/settings.json` 里已经关掉了自动 configure。
+**为什么 CMake Tools 不能用**：ESP-IDF 的 `CMakeLists.txt` 依赖 `IDF_PATH` 和 `xtensa-esp-elf` 工具链在 PATH 上，而 VS Code 启动时并没有跑过 `export.ps1`，所以 configure 必然失败，还会留下假的配置干扰 IntelliSense。`.vscode/settings.json` 里已经关掉了自动 configure。
 
 **出问题时的背景知识** —— ESP-IDF v6 把目标标志放进了 GCC response file `build/toolchain/cflags`：
 
 ```text
--march=rv32imc_zicsr_zifencei
--mtune=esp-base
+-mlongcalls
+-fno-builtin-memcpy
 -specs=.../picolibc.specs
 ```
 
-这里面**没有 `--target`**。GCC 自己知道要编 RISC-V，但 clangd 是通用前端，缺 target 时按宿主机（x86）解析，于是报 `unknown target CPU 'esp-base'`，整个翻译单元解析失败 —— 补全、跳转、诊断全废。即使补上 `--target=riscv32-esp-elf`，Espressif 的 clangd 也不认识 `esp-base` 这个调优名（那是 GCC 侧的命名），会在 `CreateTargetInfo()` 直接返回 null。所以 `.clangd` 里还要把它 `Remove` 掉。这**只影响 clangd 的解析，不影响实际编译**。
+这里面**没有 `--target`**。GCC 自己知道要编 Xtensa，但 clangd 是通用前端，缺 target 时按宿主机（x86）解析，整个翻译单元解析失败 —— 补全、跳转、诊断全废。所以 `.clangd` 里显式写了 `--target=xtensa-esp-elf`，并用 `Remove` 去掉 clangd 不认识的 GCC 专有参数（`-fno-shrink-wrap`、`-fstrict-volatile-bitfields` 等）。这**只影响 clangd 的解析，不影响实际编译**。
+
+> ⚠️ Xtensa 支持取决于 clangd 版本：如果 VS Code 里仍大面积报红（典型是找不到 `stddef.h` / `stdint.h`），说明所用 clangd 缺少 Xtensa 资源头，可改用 ESP-IDF 自带 `esp-clang` 工具链里的 clangd，或暂时关闭 clangd。`.clangd` 已按 S3 更新，但不同机器上的 clangd 二进制需要各自验证。
 
 > clangd 输出面板里若刷 `IncludeCleaner: Failed to get an entry for resolved path ...`，是交叉工具链下的已知噪声，不影响使用。
 
@@ -270,7 +273,7 @@ cd ThreeKeyVoter
 → 忘了激活环境，回到上面执行 `export.ps1`。
 
 **`idf.py monitor` 没有任何输出**
-→ 先确认端口选的是 `COM38`（别选成蓝牙虚拟串口）。本仓库两个工程的控制台已按实测结果配置好。
+→ 先确认端口选的是「USB 串行设备」那个 COM 口（插原生 USB 口），不是 UART 口、也不是蓝牙虚拟串口。本仓库两个工程的控制台已按实测结果配置好。
 
 **提示串口被占用 / 无法打开**
 → 关掉其它正在 `monitor` 的窗口。

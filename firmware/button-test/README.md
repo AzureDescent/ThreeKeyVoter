@@ -77,6 +77,5 @@ I (...) button_test: raw: K1=0 K2=0 K3=0 | presses: 1/0/0
 ## 注意
 
 - 烧这个固件会覆盖板子上原有的 `student` 固件。测完要恢复，重新编译烧录
-  `firmware/student/` 即可（注意仓库里 student 目前是 **esp32c3** 配置，烧 S3 前
-  需要先改成 `esp32s3`）。
+  `firmware/student/` 即可（仓库里 student 现在也是 **esp32s3** 配置）。
 - 焊线时先拔掉 USB，避免带电焊接。
