@@ -55,6 +55,8 @@
 #include "esp_wifi.h"
 #include "esp_now.h"
 
+#include "tkv_protocol.h"
+
 static const char *TAG = "gateway";
 
 /* ===========================================================================
@@ -71,14 +73,8 @@ static const char *TAG = "gateway";
 #define GATEWAY_SELF_MOCK   0
 #endif
 
-/* ESP-NOW 固定信道：所有节点必须一致，否则互相收不到 */
-#define ESPNOW_CHANNEL      1
-
-/* 协议版本。学生端 / 网关 / 文档三处必须一致 */
-#define PROTOCOL_VERSION    1
-
-/* 节点表容量。一块网关同时支持的节点数上限 */
-#define MAX_NODES           8
+/* 协议相关定义（ESP-NOW 信道 / 协议版本 / 节点上限 / 投票枚举 / 包结构）
+ * 统一在 firmware/common/include/tkv_protocol.h，学生端与本工程共用。 */
 
 /* 超过这个时间没收到该节点的任何包，判定离线 */
 #define NODE_TIMEOUT_MS     5000
@@ -88,33 +84,17 @@ static const char *TAG = "gateway";
 
 /* Mock 参数（仅 GATEWAY_SELF_MOCK=1 时有效） */
 #define MOCK_NODE_COUNT     3
-#define MOCK_INTERVAL_MS    1000
 /* Mock 模式下让第 3 个节点在 MOCK_DROPOUT_MS 后停发、MOCK_RESUME_MS 后恢复，
  * 用来在同一次运行里验证"离线"和"恢复上线"两类事件 */
 #define MOCK_DROPOUT_MS     20000
 #define MOCK_RESUME_MS      30000
 
-/* 投票取值，与 docs/protocol.md 第 1 节的顺序一致 */
-#define VOTE_UNDERSTAND         0
-#define VOTE_UNSURE             1
-#define VOTE_NOT_UNDERSTAND     2
-#define VOTE_HEARTBEAT          3
-
+/* 网关日志用的投票字符串（网关侧只用于打印，不参与协议） */
 static const char *VOTE_STR[3] = {
     "UNDERSTAND",
     "UNSURE",
     "NOT_UNDERSTAND",
 };
-
-/* 与网关共用的数据结构 —— **两边必须完全一致**。
- * 改动时三处一起改：gateway.c / student.c / docs/protocol-v1-proposal.md
- * 必须 packed：否则编译器会插入对齐填充，导致两端算出的长度不同、字段错位。 */
-typedef struct {
-    uint8_t  ver;       /* 协议版本，当前 = 1 */
-    uint8_t  node_id;   /* 1..MAX_NODES */
-    uint8_t  vote;      /* VOTE_* 之一 */
-    uint32_t sequence;  /* 节点自增序号 */
-} __attribute__((packed)) vote_packet_t;
 
 typedef struct {
     bool     used;
@@ -373,6 +353,13 @@ static uint32_t s_mock_seq[MOCK_NODE_COUNT];
 static uint32_t s_mock_start_ms;
 static uint32_t s_mock_tick;
 
+/* Mock 模式：伪造一个本机 MAC，让节点表 / 日志路径与真实链路一致 */
+static void mock_mac(uint8_t mac[6], int i)
+{
+    const uint8_t fake[6] = { 0x02, 0x00, 0x00, 0x00, 0x00, (uint8_t)(i + 1) };
+    memcpy(mac, fake, sizeof(fake));
+}
+
 static void mock_tick(void)
 {
     uint32_t elapsed = now_ms() - s_mock_start_ms;
@@ -385,6 +372,10 @@ static void mock_tick(void)
             continue;
         }
 
+        uint8_t mac[6];
+        mock_mac(mac, i);
+        int rssi = -(40 + i * 3);
+
         /* 每 2 秒补一个心跳：用来验证「只靠心跳也能被判在线」这条路径，
          * 同时也确保 5 秒超时阈值不会被心跳间隔擦边触发 */
         if ((s_mock_tick % 2) == 0) {
@@ -393,9 +384,7 @@ static void mock_tick(void)
             hb.node_id  = (uint8_t)(i + 1);
             hb.vote     = VOTE_HEARTBEAT;
             hb.sequence = s_mock_seq[i]++;
-
-            uint8_t hb_mac[6] = { 0x02, 0x00, 0x00, 0x00, 0x00, (uint8_t)(i + 1) };
-            handle_packet((const uint8_t *)&hb, (int)sizeof(hb), hb_mac, -(40 + i * 3));
+            handle_packet((const uint8_t *)&hb, (int)sizeof(hb), mac, rssi);
         }
 
         vote_packet_t pkt;
@@ -403,11 +392,7 @@ static void mock_tick(void)
         pkt.node_id  = (uint8_t)(i + 1);
         pkt.vote     = (uint8_t)(esp_random() % 3);
         pkt.sequence = s_mock_seq[i]++;
-
-        /* 伪造一个本机 MAC，让节点表 / 日志路径与真实链路一致 */
-        uint8_t fake_mac[6] = { 0x02, 0x00, 0x00, 0x00, 0x00, (uint8_t)(i + 1) };
-        int fake_rssi = -(40 + i * 3);
-        handle_packet((const uint8_t *)&pkt, (int)sizeof(pkt), fake_mac, fake_rssi);
+        handle_packet((const uint8_t *)&pkt, (int)sizeof(pkt), mac, rssi);
     }
 }
 #endif

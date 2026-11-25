@@ -1,8 +1,29 @@
 /*
- * student.c ����� v1 Э�飬���� ESP-IDF 6.1
- * �ŵ���1��Э��汾��1
- * �޸���v6.1 �°�send�ص�ԭ�ͣ����ܴ�NULL
+ * student.c 发射端 v1 协议，适配 ESP-IDF 6.1 / ESP32-S3
+ * ============================================================================
+ * 职责
+ * ----
+ *   1) 读三个按键（带消抖），按下时通过 ESP-NOW 把投票发给网关
+ *   2) 每 HEARTBEAT_PERIOD_MS 发一次心跳包，让网关知道本节点在线
+ *
+ * 协议
+ * ----
+ *   包结构 / 版本号 / 信道 / 投票枚举统一定义在
+ *   firmware/common/include/tkv_protocol.h（学生端与网关共用，改一处两端生效）。
+ *   文档见 docs/protocol-v1-proposal.md。
+ *
+ * 硬件（ESP32-S3 N16R8）
+ * ----------------------
+ *   按键模块 VCC -> 3V3，GND -> GND，OUT -> GPIO4 / GPIO5 / GPIO6
+ *   模块为「按下输出高电平、释放输出低电平」，所以固件用内部下拉 + 高电平有效。
+ *
+ * 烧录注意
+ * --------
+ *   MY_NODE_ID 每块学生板必须不同（1/2/3）；gw_mac 必须改成网关启动时
+ *   实际打印出来的 MAC。
+ * ============================================================================
  */
+
 #include <stdio.h>
 #include <string.h>
 #include <stdbool.h>
@@ -10,50 +31,66 @@
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
-#include <freertos/timers.h>
 
 #include <esp_err.h>
 #include <esp_log.h>
+#include <esp_system.h>
 #include <esp_wifi.h>
 #include <esp_now.h>
 #include <nvs_flash.h>
 #include <driver/gpio.h>
 
+#include "tkv_protocol.h"
+
 static const char *TAG = "student";
 
-// ===================== ������������ģ���=====================
-#define ESPNOW_CHANNEL      1
-#define PROTOCOL_VERSION    1
-
-#define MY_NODE_ID          1       // student1=1��student2=2��student3=3
+// ===================== 配置区（这里改！）=====================
+#define MY_NODE_ID          1       // student1=1，student2=2，student3=3
 #define HEARTBEAT_PERIOD_MS 2000
-#define KEY_SEND_RETRY_CNT  2
-#define RETRY_INTERVAL_MS   50
 
 #define GPIO_KEY1           GPIO_NUM_4
 #define GPIO_KEY2           GPIO_NUM_5
 #define GPIO_KEY3           GPIO_NUM_6
 
-// ����MAC���ĳ����ش��ڴ�ӡ����ʵMAC
+/* 按键有效电平：
+ *   1 = 按下为高电平（本项目的按键模块，配内部下拉）
+ *   0 = 按下为低电平（裸按键接 GND，配内部上拉） */
+#define BUTTON_ACTIVE_LEVEL 1
+
+/* 按键轮询间隔与消抖：连续 KEY_DEBOUNCE_SAMPLES 次采样一致才确认状态变化 */
+#define KEY_POLL_INTERVAL_MS 10
+#define KEY_DEBOUNCE_SAMPLES 2
+
+// 网关MAC，改成网关串口打印的真实MAC
 static const uint8_t gw_mac[6] = {0xF8,0x5B,0x1B,0x9A,0x61,0xF0};
 // ===========================================================
 
-#define VOTE_UNDERSTAND         0
-#define VOTE_UNSURE             1
-#define VOTE_NOT_UNDERSTAND     2
-#define VOTE_HEARTBEAT          3
-
 typedef struct {
-    uint8_t  ver;
-    uint8_t  node_id;
-    uint8_t  vote;
-    uint32_t sequence;
-} __attribute__((packed)) vote_packet_t;
+    gpio_num_t  gpio;
+    const char *name;      /* 日志用：KEY1 */
+    const char *vote_name; /* 日志用：UNDERSTAND */
+    uint8_t     vote;      /* VOTE_* */
+    bool        stable;    /* 消抖后的状态：true = 按下 */
+    bool        last_raw;  /* 上一次原始采样：true = 按下 */
+    uint8_t     same_count;
+} key_t;
+
+static key_t s_keys[] = {
+    { .gpio = GPIO_KEY1, .name = "KEY1", .vote = VOTE_UNDERSTAND,     .vote_name = "UNDERSTAND"     },
+    { .gpio = GPIO_KEY2, .name = "KEY2", .vote = VOTE_UNSURE,         .vote_name = "UNSURE"         },
+    { .gpio = GPIO_KEY3, .name = "KEY3", .vote = VOTE_NOT_UNDERSTAND, .vote_name = "NOT_UNDERSTAND" },
+};
+
+#define KEY_COUNT (sizeof(s_keys) / sizeof(s_keys[0]))
 
 static uint32_t seq_cnt = 0;
 static esp_now_peer_info_t peer_info = {0};
 
-// ========== IDF6.1 �°淢�ͻص�����ԭ�Ͳ���д�� ==========
+/* ===========================================================================
+ * ESP-NOW 发送
+ * ========================================================================= */
+
+/* IDF 6.1 起发送回调是新原型，不能传 NULL */
 static void esp_now_send_cb(const esp_now_send_info_t *tx_info, esp_now_send_status_t status)
 {
     (void)tx_info;
@@ -68,48 +105,113 @@ static esp_err_t send_vote_pkt(uint8_t vote_type)
     pkt.vote = vote_type;
     pkt.sequence = seq_cnt++;
 
-    esp_err_t ret = esp_now_send(gw_mac, (uint8_t *)&pkt, sizeof(vote_packet_t));
-    ESP_LOGI(TAG, "send vote=%u, seq=%lu, ret=%s", vote_type, (unsigned long)pkt.sequence, esp_err_to_name(ret));
+    esp_err_t ret = esp_now_send(gw_mac, (uint8_t *)&pkt, sizeof(pkt));
+    ESP_LOGI(TAG, "send vote=%u, seq=%lu, ret=%s",
+             vote_type, (unsigned long)pkt.sequence, esp_err_to_name(ret));
     return ret;
 }
 
-static void key_init(void)
+/* ===========================================================================
+ * 按键
+ * ========================================================================= */
+
+static void keys_init(void)
 {
-    gpio_config_t io_conf = {0};
-    io_conf.mode = GPIO_MODE_INPUT;
-    io_conf.pull_up_en = GPIO_PULLUP_ENABLE;
-    io_conf.intr_type = GPIO_INTR_DISABLE;
-    io_conf.pin_bit_mask = (1ULL << GPIO_KEY1) | (1ULL << GPIO_KEY2) | (1ULL << GPIO_KEY3);
-    gpio_config(&io_conf);
+    gpio_config_t io_conf = {
+        .pin_bit_mask = 0,
+        .mode         = GPIO_MODE_INPUT,
+        .pull_up_en   = (BUTTON_ACTIVE_LEVEL ? GPIO_PULLUP_DISABLE : GPIO_PULLUP_ENABLE),
+        .pull_down_en = (BUTTON_ACTIVE_LEVEL ? GPIO_PULLDOWN_ENABLE : GPIO_PULLDOWN_DISABLE),
+        .intr_type    = GPIO_INTR_DISABLE,
+    };
+
+    for (size_t i = 0; i < KEY_COUNT; i++) {
+        io_conf.pin_bit_mask |= (1ULL << s_keys[i].gpio);
+    }
+
+    ESP_ERROR_CHECK(gpio_config(&io_conf));
 }
 
-static bool read_key(gpio_num_t gpio)
+static bool key_pressed_raw(const key_t *key)
 {
-    return gpio_get_level(gpio) == 0;
+    int level = gpio_get_level(key->gpio);
+    return BUTTON_ACTIVE_LEVEL ? (level == 1) : (level == 0);
 }
+
+static void keys_init_state(void)
+{
+    for (size_t i = 0; i < KEY_COUNT; i++) {
+        bool raw = key_pressed_raw(&s_keys[i]);
+        s_keys[i].last_raw   = raw;
+        s_keys[i].stable     = raw;
+        s_keys[i].same_count = KEY_DEBOUNCE_SAMPLES;
+        if (raw) {
+            ESP_LOGW(TAG, "%s 上电时已处于按下状态，请检查接线", s_keys[i].name);
+        }
+    }
+}
+
+/* 轮询所有按键；返回后 s_keys[i].stable 是消抖后的状态 */
+static void keys_poll(void)
+{
+    for (size_t i = 0; i < KEY_COUNT; i++) {
+        key_t *key = &s_keys[i];
+        bool raw = key_pressed_raw(key);
+
+        if (raw != key->last_raw) {
+            key->last_raw   = raw;
+            key->same_count = 0;
+        } else if (key->same_count < KEY_DEBOUNCE_SAMPLES) {
+            key->same_count++;
+        }
+
+        if (key->same_count >= KEY_DEBOUNCE_SAMPLES && raw != key->stable) {
+            key->stable = raw;
+            if (raw) {
+                ESP_LOGI(TAG, "%s pressed: %s", key->name, key->vote_name);
+                send_vote_pkt(key->vote);
+            }
+        }
+    }
+}
+
+/* ===========================================================================
+ * 心跳
+ * ========================================================================= */
 
 static void heartbeat_task(void *arg)
 {
-    for (;;)
-    {
+    (void)arg;
+    for (;;) {
         send_vote_pkt(VOTE_HEARTBEAT);
         vTaskDelay(pdMS_TO_TICKS(HEARTBEAT_PERIOD_MS));
     }
 }
 
+/* ===========================================================================
+ * 入口
+ * ========================================================================= */
+
 void app_main(void)
 {
-    ESP_LOGI(TAG, "ThreeKeyVoter Student Node ID=%u", MY_NODE_ID);
+    ESP_LOGI(TAG, "ThreeKeyVoter Student Node ID=%u (IDF %s)", MY_NODE_ID, esp_get_idf_version());
+    ESP_LOGI(TAG, "gateway MAC: %02X:%02X:%02X:%02X:%02X:%02X  channel %d",
+             gw_mac[0], gw_mac[1], gw_mac[2], gw_mac[3], gw_mac[4], gw_mac[5],
+             ESPNOW_CHANNEL);
+    ESP_LOGI(TAG, "keys: KEY1=GPIO%d KEY2=GPIO%d KEY3=GPIO%d, active level=%s",
+             (int)GPIO_KEY1, (int)GPIO_KEY2, (int)GPIO_KEY3,
+             BUTTON_ACTIVE_LEVEL ? "HIGH" : "LOW");
 
     ESP_ERROR_CHECK(nvs_flash_init());
+
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_start());
-    vTaskDelay(pdMS_TO_TICKS(100));
+    /* 显式设置信道：所有节点和网关必须一致，不要依赖默认值 */
+    ESP_ERROR_CHECK(esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE));
 
     ESP_ERROR_CHECK(esp_now_init());
-    // ע�᡾�°��ʽ�ص��������ٴ�NULL��
     ESP_ERROR_CHECK(esp_now_register_send_cb(esp_now_send_cb));
 
     memset(&peer_info, 0, sizeof(peer_info));
@@ -118,41 +220,12 @@ void app_main(void)
     peer_info.encrypt = false;
     ESP_ERROR_CHECK(esp_now_add_peer(&peer_info));
 
-    key_init();
+    keys_init();
+    keys_init_state();
     xTaskCreate(heartbeat_task, "heartbeat", 2048, NULL, 5, NULL);
 
-    bool key1_last = false;
-    bool key2_last = false;
-    bool key3_last = false;
-
-    for (;;)
-    {
-        bool k1 = read_key(GPIO_KEY1);
-        bool k2 = read_key(GPIO_KEY2);
-        bool k3 = read_key(GPIO_KEY3);
-
-        if (k1 && !key1_last)
-        {
-            ESP_LOGI(TAG, "KEY1 pressed: UNDERSTAND");
-            send_vote_pkt(VOTE_UNDERSTAND);
-            
-        }
-        if (k2 && !key2_last)
-        {
-            ESP_LOGI(TAG, "KEY2 pressed: UNSURE");
-            send_vote_pkt(VOTE_UNSURE);
-            
-        }
-        if (k3 && !key3_last)
-        {
-            ESP_LOGI(TAG, "KEY3 pressed: NOT_UNDERSTAND");
-            send_vote_pkt(VOTE_NOT_UNDERSTAND);
-            
-        }
-
-        key1_last = k1;
-        key2_last = k2;
-        key3_last = k3;
-        vTaskDelay(pdMS_TO_TICKS(20));
+    for (;;) {
+        keys_poll();
+        vTaskDelay(pdMS_TO_TICKS(KEY_POLL_INTERVAL_MS));
     }
 }
