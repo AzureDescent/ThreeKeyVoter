@@ -45,3 +45,5 @@ desktop.ini
 # ---------- 杂项 ----------
 *.log
 tmp/
+# Launcher runtime files
+*.pid

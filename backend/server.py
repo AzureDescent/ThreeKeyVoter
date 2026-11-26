@@ -27,11 +27,13 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 import threading
 import time
 
 import uvicorn
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 
 import sources
@@ -69,6 +71,11 @@ def get_state() -> dict:
 @app.get("/health")
 def health() -> dict:
     return {"ok": True, "uptime": int(time.time() - _STARTED_AT)}
+
+# 前端页面
+FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
+app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
+
 
 
 def _pump(events) -> None:
