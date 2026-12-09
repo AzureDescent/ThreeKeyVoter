@@ -1,5 +1,5 @@
 
-const API_URL = 'http://127.0.0.1:8000';
+const API_URL = window.location.protocol === 'file:' ? 'http://127.0.0.1:8000' : '';
 
 const startBtn = document.getElementById('start-btn');
 const endBtn = document.getElementById('end-btn');

@@ -69,6 +69,13 @@ class SessionState:
 
         elif kind == "gw":
             self._gateway_last_seen = now
+            online = event.get("online")
+            if isinstance(online, list):
+                online_ids = {node for node in online if type(node) is int and node > 0}
+                for node_id in online_ids:
+                    self._node(node_id)
+                for node_id, record in self._nodes.items():
+                    record["online"] = node_id in online_ids
             self._updated_at = now
 
         else:

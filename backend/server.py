@@ -37,6 +37,7 @@ if sys.platform == "win32":
 
 
 STATE = SessionState()
+_STATE_LOCK = threading.Lock()
 _STARTED_AT = time.time()
 
 app = FastAPI(title="ThreeKeyVoter Backend", version="0.1.0")
@@ -52,34 +53,38 @@ app.add_middleware(
 @app.get("/state")
 def get_state() -> dict:
     """当前状态快照。"""
-    return STATE.snapshot()
+    with _STATE_LOCK:
+        return STATE.snapshot()
 
 
 @app.post("/start")
 def start_session() -> dict:
     """开始新一轮投票。"""
-    STATE.start_session()
-    return STATE.snapshot()
+    with _STATE_LOCK:
+        STATE.start_session()
+        return STATE.snapshot()
 
 
 @app.post("/end")
 def end_session() -> dict:
     """结束当前投票并保存历史记录。"""
-    STATE.end_session()
-    return STATE.snapshot()
+    with _STATE_LOCK:
+        STATE.end_session()
+        return STATE.snapshot()
 
 
 @app.get("/history")
 def get_history() -> list:
     """返回当前程序运行期间的历史记录。"""
-    return STATE.history_snapshot()
+    with _STATE_LOCK:
+        return STATE.history_snapshot()
 
 
 @app.get("/history.csv")
 def export_history_csv() -> Response:
     """导出历史记录为 CSV 文件。"""
 
-    history = STATE.history_snapshot()
+    history = get_history()
 
     output = io.StringIO()
     writer = csv.writer(output)
@@ -144,7 +149,8 @@ app.mount(
 def _pump(events) -> None:
     """后台线程：把数据来源的事件持续喂给状态机。"""
     for event in events:
-        STATE.apply(event)
+        with _STATE_LOCK:
+            STATE.apply(event)
 
 
 def main() -> int:
@@ -154,7 +160,7 @@ def main() -> int:
 
     ap.add_argument(
         "--serial",
-        help="串口号，例如 COM5；不填则自动找 ESP32",
+        help="串口号，例如 COM5；不填则按心跳自动识别网关",
     )
     ap.add_argument("--baud", type=int, default=115200)
     ap.add_argument(
