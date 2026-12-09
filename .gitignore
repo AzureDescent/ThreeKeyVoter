@@ -47,3 +47,6 @@ desktop.ini
 tmp/
 # Launcher runtime files
 *.pid
+
+# 早期任务书保留在本地
+/project_task.md

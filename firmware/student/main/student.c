@@ -19,8 +19,8 @@
  *
  * 烧录注意
  * --------
- *   通过 provision_student.ps1 写入每块板唯一的 node_id。
- *   gw_mac 是本批固件共用的网关地址，须与网关启动日志一致。
+ *   独立学生固件通过 provision_student.ps1 配置 node_id，网关地址取默认值。
+ *   配置盘固件从 id.cfg 读取 node_id 和网关地址。
  * ============================================================================
  */
 
@@ -42,6 +42,7 @@
 #include <driver/gpio.h>
 
 #include "tkv_protocol.h"
+#include "tkv_roles.h"
 #include "status_led.h"
 
 static const char *TAG = "student";
@@ -62,8 +63,7 @@ static const char *TAG = "student";
 #define KEY_POLL_INTERVAL_MS 10
 #define KEY_DEBOUNCE_SAMPLES 2
 
-// 网关MAC，改成网关串口打印的真实MAC
-static const uint8_t gw_mac[6] = {0xF8, 0x5B, 0x1B, 0x9B, 0xC9, 0xE8};
+static uint8_t gw_mac[6];
 // ===========================================================
 
 typedef struct {
@@ -88,7 +88,8 @@ static uint32_t seq_cnt = 0;
 static uint8_t node_id;
 static esp_now_peer_info_t peer_info = {0};
 
-static esp_err_t load_node_id(void)
+#ifndef TKV_USB_CONFIG
+static esp_err_t load_node_id(uint8_t *id)
 {
     esp_err_t ret = nvs_flash_init_partition("student_cfg");
     if (ret != ESP_OK) {
@@ -101,13 +102,14 @@ static esp_err_t load_node_id(void)
         return ret;
     }
 
-    ret = nvs_get_u8(config, "node_id", &node_id);
+    ret = nvs_get_u8(config, "node_id", id);
     nvs_close(config);
-    if (ret == ESP_OK && (node_id == 0 || node_id > MAX_NODES)) {
+    if (ret == ESP_OK && (*id == 0 || *id > MAX_NODES)) {
         return ESP_ERR_INVALID_ARG;
     }
     return ret;
 }
+#endif
 
 /* ===========================================================================
  * ESP-NOW 发送
@@ -204,14 +206,10 @@ static void keys_poll(void)
  * 入口
  * ========================================================================= */
 
-void app_main(void)
+void tkv_run_student(uint8_t id, const uint8_t gateway_mac[6])
 {
-    esp_err_t config_result = load_node_id();
-    if (config_result != ESP_OK) {
-        ESP_LOGE(TAG, "Configure node_id (1..%u) with provision_student.ps1: %s",
-                 MAX_NODES, esp_err_to_name(config_result));
-        return;
-    }
+    node_id = id;
+    memcpy(gw_mac, gateway_mac, sizeof(gw_mac));
     ESP_LOGI(TAG, "ThreeKeyVoter Student Node ID=%u (IDF %s)", node_id, esp_get_idf_version());
     ESP_LOGI(TAG, "gateway MAC: %02X:%02X:%02X:%02X:%02X:%02X  channel %d",
              gw_mac[0], gw_mac[1], gw_mac[2], gw_mac[3], gw_mac[4], gw_mac[5],
@@ -256,3 +254,18 @@ void app_main(void)
         vTaskDelay(pdMS_TO_TICKS(KEY_POLL_INTERVAL_MS));
     }
 }
+
+#ifndef TKV_USB_CONFIG
+void app_main(void)
+{
+    static const uint8_t default_gateway_mac[6] = {0xF8, 0x5B, 0x1B, 0x9B, 0xC9, 0xE8};
+    uint8_t id;
+    esp_err_t config_result = load_node_id(&id);
+    if (config_result != ESP_OK) {
+        ESP_LOGE(TAG, "Configure node_id (1..%u) with provision_student.ps1: %s",
+                 MAX_NODES, esp_err_to_name(config_result));
+        return;
+    }
+    tkv_run_student(id, default_gateway_mac);
+}
+#endif
