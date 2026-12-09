@@ -14,7 +14,7 @@
  *
  * 硬件（ESP32-S3 N16R8）
  * ----------------------
- *   按键模块 VCC -> 3V3，GND -> GND，OUT -> GPIO4 / GPIO5 / GPIO6
+ *   按键模块 VCC -> 3V3，GND -> GND，OUT -> GPIO16 / GPIO17 / GPIO18
  *   模块为「按下输出高电平、释放输出低电平」，所以固件用内部下拉 + 高电平有效。
  *
  * 烧录注意
@@ -49,9 +49,9 @@ static const char *TAG = "student";
 // ======================== 批次共用配置 ========================
 #define HEARTBEAT_PERIOD_MS 2000
 
-#define GPIO_KEY1           GPIO_NUM_4
-#define GPIO_KEY2           GPIO_NUM_5
-#define GPIO_KEY3           GPIO_NUM_6
+#define GPIO_KEY1           GPIO_NUM_16
+#define GPIO_KEY2           GPIO_NUM_17
+#define GPIO_KEY3           GPIO_NUM_18
 
 /* 按键有效电平：
  *   1 = 按下为高电平（本项目的按键模块，配内部下拉）
@@ -63,7 +63,7 @@ static const char *TAG = "student";
 #define KEY_DEBOUNCE_SAMPLES 2
 
 // 网关MAC，改成网关串口打印的真实MAC
-static const uint8_t gw_mac[6] = {0xF8,0x5B,0x1B,0x9A,0x61,0xF0};
+static const uint8_t gw_mac[6] = {0xF8, 0x5B, 0x1B, 0x9B, 0xC9, 0xE8};
 // ===========================================================
 
 typedef struct {

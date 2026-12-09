@@ -1,150 +1,97 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f0f3f9">
   <title>ThreeKeyVoter - 教师端</title>
   <link rel="stylesheet" href="./css/index.css">
+  <script src="./js/script.js" defer></script>
 </head>
 <body>
-  <div class="container">
-
-    <div class="header">
-      <div class="header-left">
-        <p class="header-subtitle">ThreeKeyVoter</p>
-        <h1 class="header-title">课堂反馈控制台</h1>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>ThreeKeyVoter</span>
+        <span class="brand-role">教师端</span>
       </div>
+      <p class="connection" id="gateway-status" data-status="pending" role="status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="gateway-text">正在检查网关</span>
+      </p>
+    </div>
+  </header>
 
-      <div class="header-right" style="display:flex; gap:15px; align-items:center;">
-        <div class="device-status" id="device-status">
-          <span class="dot"></span>
-          <span id="device-count">0</span> 台设备在线
-        </div>
-        <div class="live-badge" id="live-badge">
-          <span class="dot"></span>
-          <span id="live-text">等待开始</span>
-        </div>
-      </div>
+  <main class="workspace">
+    <div class="page-heading">
+      <h1>课堂反馈</h1>
+      <p>用三个按键，了解学生对当前内容的掌握情况。</p>
     </div>
 
-    <!-- Voting controls -->
-    <div class="question-box">
-      <div class="controls">
-        <button class="btn-start" id="start-btn">▶ 开始反馈</button>
-        <button class="btn-end" id="end-btn" disabled>■ 结束反馈</button>
-      </div>
+    <div class="dashboard">
+      <section class="results" aria-labelledby="results-title">
+        <div class="results-heading">
+          <h2 id="results-title">投票分布</h2>
+          <span class="results-state" id="live-text" data-state="idle" role="status">等待开始</span>
+        </div>
+
+        <div class="distribution" aria-hidden="true">
+          <span class="segment tone-yes" id="yes-segment"></span>
+          <span class="segment tone-unsure" id="notsure-segment"></span>
+          <span class="segment tone-no" id="no-segment"></span>
+        </div>
+
+        <ul class="vote-list">
+          <li class="vote-row tone-yes">
+            <span class="keycap" aria-hidden="true">✓</span>
+            <div class="vote-label"><strong>理解</strong><span>按键 1</span></div>
+            <span class="vote-count"><strong id="yes-count">0</strong> 票</span>
+            <span class="vote-percent" id="yes-percent">0%</span>
+          </li>
+          <li class="vote-row tone-unsure">
+            <span class="keycap" aria-hidden="true">?</span>
+            <div class="vote-label"><strong>不确定</strong><span>按键 2</span></div>
+            <span class="vote-count"><strong id="notsure-count">0</strong> 票</span>
+            <span class="vote-percent" id="notsure-percent">0%</span>
+          </li>
+          <li class="vote-row tone-no">
+            <span class="keycap" aria-hidden="true">×</span>
+            <div class="vote-label"><strong>未理解</strong><span>按键 3</span></div>
+            <span class="vote-count"><strong id="no-count">0</strong> 票</span>
+            <span class="vote-percent" id="no-percent">0%</span>
+          </li>
+        </ul>
+      </section>
+
+      <aside class="round" aria-labelledby="round-title">
+        <div class="round-heading">
+          <h2 id="round-title">本轮反馈</h2>
+          <span class="round-number" id="session-number">第 1 轮</span>
+        </div>
+        <div class="round-total">
+          <strong id="vote-total">0</strong>
+          <span>票已收到</span>
+        </div>
+        <div class="device-line">
+          <span>在线学生端</span>
+          <strong><span id="device-count">0</span> 台</strong>
+        </div>
+        <div class="controls">
+          <button class="button button-start" id="start-btn" type="button" disabled>开始反馈</button>
+          <button class="button button-end" id="end-btn" type="button" disabled>结束反馈</button>
+        </div>
+        <p class="action-error" id="action-error" role="alert" hidden></p>
+      </aside>
     </div>
 
-    <!-- Vote statistics -->
-    <div class="vote-cards">
-
-      <div class="card card-yes">
-        <div class="card-top">
-          <div class="icon-box icon-yes">✓</div>
-          <span class="card-label label-yes">理解</span>
-        </div>
-        <div class="card-middle">
-          <span class="card-number" id="yes-count">0</span>
-          <span class="card-percent percent-yes" id="yes-percent">0%</span>
-        </div>
-        <div class="progress-bar">
-          <div class="progress-fill fill-yes" id="yes-bar" style="width:0%;"></div>
-        </div>
-      </div>
-
-      <div class="card card-notsure">
-        <div class="card-top">
-          <div class="icon-box icon-notsure">?</div>
-          <span class="card-label label-notsure">不确定</span>
-        </div>
-        <div class="card-middle">
-          <span class="card-number" id="notsure-count">0</span>
-          <span class="card-percent percent-notsure" id="notsure-percent">0%</span>
-        </div>
-        <div class="progress-bar">
-          <div class="progress-fill fill-notsure" id="notsure-bar" style="width:0%;"></div>
-        </div>
-      </div>
-
-      <div class="card card-no">
-        <div class="card-top">
-          <div class="icon-box icon-no">✕</div>
-          <span class="card-label label-no">未理解</span>
-        </div>
-        <div class="card-middle">
-          <span class="card-number" id="no-count">0</span>
-          <span class="card-percent percent-no" id="no-percent">0%</span>
-        </div>
-        <div class="progress-bar">
-          <div class="progress-fill fill-no" id="no-bar" style="width:0%;"></div>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- Live statistics chart -->
-    <div class="live-response">
-      <div class="donut-chart" id="donut-chart">
-        <div class="donut-inner">
-          <span class="donut-number" id="donut-total">0</span>
-          <span class="donut-text">总票数</span>
-        </div>
-      </div>
-
-      <div class="response-info">
-        <h3 class="response-title">实时统计</h3>
-        <p class="response-desc">投票结果实时更新</p>
-
-        <div class="legend">
-          <div class="legend-item">
-            <span class="legend-dot dot-yes"></span>
-            <div>
-              <p class="legend-name">理解</p>
-              <p class="legend-val" id="legend-yes">0%</p>
-            </div>
-          </div>
-          <div class="legend-item">
-            <span class="legend-dot dot-notsure"></span>
-            <div>
-              <p class="legend-name">不确定</p>
-              <p class="legend-val" id="legend-notsure">0%</p>
-            </div>
-          </div>
-          <div class="legend-item">
-            <span class="legend-dot dot-no"></span>
-            <div>
-              <p class="legend-name">未理解</p>
-              <p class="legend-val" id="legend-no">0%</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Device status -->
-    <section class="history-section">
-      <h3>设备状态</h3>
-      <p id="gateway-status">正在检查 Gateway 连接...</p>
-    </section>
-
-    <!-- History -->
-    <section class="history-section">
-      <button id="history-toggle" class="history-toggle" aria-expanded="false">
-        <span>历史记录</span>
-        <span id="history-arrow">▼</span>
-      </button>
-
-      <div id="history-content" hidden>
+    <details class="history" id="history-panel">
+      <summary>历史记录<span class="chevron" aria-hidden="true"></span></summary>
+      <div class="history-content">
         <div id="history-list"></div>
-        <button id="export-csv-btn" class="btn-start">
-          ↓ 导出 CSV
-        </button>
+        <a class="button button-export" id="export-csv-btn" href="/history.csv">导出 CSV</a>
       </div>
-    </section>
-
-  </div>
-
-  <script src="./js/script.js"></script>
+    </details>
+  </main>
 </body>
 </html>

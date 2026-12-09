@@ -166,7 +166,7 @@ idf.py -C <项目目录> mcp-server
 | BOOT 键 | GPIO0 |
 | 实测 MAC（学生端样例） | `F8:5B:1B:9B:C9:E8`（每块板不同，以串口打印为准） |
 | 本机串口 | 以设备管理器为准（本机曾枚举为 `COM41`） |
-| 按键 | 按键模块，**按下输出高电平、释放输出低电平**，接 GPIO4/5/6 |
+| 按键 | 按键模块，**按下输出高电平、释放输出低电平**，演示学生端接 GPIO16/17/18 |
 | 板载 LED | **WS2812 RGB（GPIO48，RMT 驱动）**，学生端用作绿色 1 Hz 状态闪烁；旁边红色 PWR / 绿色 TX / 蓝色 RX 小灯是硬件直连指示灯，软件控制不了 |
 
 两个工程的 `sdkconfig.defaults` 都将 UART0 配为主控制台，原生 USB Serial/JTAG 配为辅助输出。通过板上的 UART 或 USB 口都可以查看日志。已有本地 `sdkconfig` 的开发环境按[演示交付计划](docs/acceptance/demo-integration.md)新建构建配置。
