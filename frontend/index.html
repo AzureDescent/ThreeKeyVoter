@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#f0f3f9">
   <title>ThreeKeyVoter - 教师端</title>
   <link rel="stylesheet" href="./css/index.css">
+  <script src="./js/timeline.js" defer></script>
   <script src="./js/script.js" defer></script>
 </head>
 <body>
@@ -26,7 +27,6 @@
   <main class="workspace">
     <div class="page-heading">
       <h1>课堂反馈</h1>
-      <p>用三个按键，了解学生对当前内容的掌握情况。</p>
     </div>
 
     <div class="dashboard">
@@ -69,13 +69,15 @@
           <h2 id="round-title">本轮反馈</h2>
           <span class="round-number" id="session-number">第 1 轮</span>
         </div>
-        <div class="round-total">
-          <strong id="vote-total">0</strong>
-          <span>票已收到</span>
-        </div>
-        <div class="device-line">
-          <span>在线学生端</span>
-          <strong><span id="device-count">0</span> 台</strong>
+        <div class="round-metrics">
+          <div class="round-metric">
+            <span>总票数</span>
+            <strong><span id="vote-total">0</span> 票</strong>
+          </div>
+          <div class="round-metric">
+            <span>在线设备</span>
+            <strong><span id="device-count">0</span> 台</strong>
+          </div>
         </div>
         <div class="controls">
           <button class="button button-start" id="start-btn" type="button" disabled>开始反馈</button>
@@ -84,6 +86,38 @@
         <p class="action-error" id="action-error" role="alert" hidden></p>
       </aside>
     </div>
+
+    <section class="timeline" aria-labelledby="timeline-title">
+      <div class="timeline-header">
+        <h2 id="timeline-title">投票时间图</h2>
+        <div class="timeline-controls">
+          <label for="segmentation-mode" class="visually-hidden">分段方式</label>
+          <select id="segmentation-mode" disabled aria-describedby="segmentation-hint">
+            <option value="manual">人工分段</option>
+            <option value="smart">智能分段</option>
+          </select>
+          <button class="button timeline-next" id="next-section-btn" type="button" disabled>下一题</button>
+        </div>
+      </div>
+      <div class="timeline-meta">
+        <p>最近 60 秒，每秒新增票数</p>
+        <p id="segmentation-hint">换题时点「下一题」。</p>
+      </div>
+      <p class="timeline-error" id="timeline-error" role="alert" hidden></p>
+      <div class="scope">
+        <div class="scope-legend">
+          <span class="scope-yes">理解</span>
+          <span class="scope-unsure">不确定</span>
+          <span class="scope-no">未理解</span>
+          <small id="scope-scale"></small>
+        </div>
+        <canvas id="vote-scope" role="img" aria-label="最近 60 秒的三类投票波形。各题统计见下方。"></canvas>
+      </div>
+      <details class="section-details">
+        <summary>分段记录<span class="chevron" aria-hidden="true"></span></summary>
+        <div id="current-sections"></div>
+      </details>
+    </section>
 
     <details class="history" id="history-panel">
       <summary>历史记录<span class="chevron" aria-hidden="true"></span></summary>

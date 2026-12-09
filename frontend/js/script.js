@@ -17,6 +17,13 @@ const endButton = element('end-btn');
 const historyPanel = element('history-panel');
 const historyList = element('history-list');
 const actionError = element('action-error');
+const segmentationMode = element('segmentation-mode');
+const nextSectionButton = element('next-section-btn');
+const segmentationHint = element('segmentation-hint');
+const timelineError = element('timeline-error');
+const currentSections = element('current-sections');
+const scope = new VoteScope(element('vote-scope'), element('scope-scale'));
+let sectionSignature;
 let actionPending = false;
 let latestState = null;
 let refreshId = 0;
@@ -39,6 +46,10 @@ async function request(path, method = 'GET') {
 function updateControls() {
     startButton.disabled = actionPending || !latestState || latestState.state === 'voting';
     endButton.disabled = actionPending || latestState?.state !== 'voting';
+    const timeline = latestState?.timeline;
+    segmentationMode.disabled = actionPending || !timeline;
+    if (timeline) segmentationMode.value = timeline.mode;
+    nextSectionButton.disabled = actionPending || latestState?.state !== 'voting' || timeline?.mode !== 'manual';
 }
 
 function showConnection(status, text) {
@@ -68,6 +79,19 @@ function renderState(data) {
     } else {
         showConnection('offline', '请连接网关');
     }
+    if (data.timeline) {
+        const timeline = data.timeline;
+        scope.update(timeline, data.state === 'voting');
+        const hint = timeline.mode === 'smart'
+            ? `至少 ${timeline.smart_gap} 秒无新票，再收到一票时开启下一题。`
+            : '换题时点「下一题」。';
+        setText(segmentationHint, hint);
+        const signature = JSON.stringify([data.session_id, timeline.sections]);
+        if (signature !== sectionSignature) {
+            currentSections.replaceChildren(makeSectionTable(timeline.sections));
+            sectionSignature = signature;
+        }
+    }
     updateControls();
 }
 
@@ -81,6 +105,7 @@ async function pollState() {
     } catch (error) {
         if (id === refreshId && !actionPending) {
             latestState = null;
+            scope.update(null, false);
             showConnection('error', '服务未连接');
             setText(element('device-count'), '—');
             updateControls();
@@ -90,10 +115,10 @@ async function pollState() {
     }
 }
 
-async function changeRound(path, failureMessage) {
+async function changeRound(path, failureMessage, errorNode = actionError) {
     actionPending = true;
     ++refreshId;
-    actionError.hidden = true;
+    errorNode.hidden = true;
     updateControls();
     try {
         renderState(await request(path, 'POST'));
@@ -101,12 +126,52 @@ async function changeRound(path, failureMessage) {
             await loadHistory();
         }
     } catch (error) {
-        setText(actionError, failureMessage);
-        actionError.hidden = false;
+        setText(errorNode, failureMessage);
+        errorNode.hidden = false;
     } finally {
         actionPending = false;
         updateControls();
     }
+}
+
+const sectionClock = new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', second: '2-digit',
+});
+
+function makeSectionTable(sections) {
+    if (!sections.length) {
+        const empty = document.createElement('p');
+        empty.className = 'history-message';
+        empty.textContent = '开始投票后记录第一题。';
+        return empty;
+    }
+    const wrapper = document.createElement('div');
+    wrapper.className = 'sections-table';
+    const table = document.createElement('table');
+    const headings = table.createTHead().insertRow();
+    for (const label of ['题段', '开始', '结束', ...voteTypes.map(type => type.label), '合计']) {
+        const cell = document.createElement('th');
+        cell.scope = 'col';
+        cell.textContent = label;
+        headings.appendChild(cell);
+    }
+    const body = table.createTBody();
+    for (const section of sections) {
+        const row = body.insertRow();
+        row.dataset.current = String(section.ended_at == null);
+        const label = document.createElement('th');
+        label.scope = 'row';
+        label.textContent = `第 ${section.number} 题`;
+        row.appendChild(label);
+        const begin = sectionClock.format(new Date(section.started_at * 1000));
+        const end = section.ended_at == null
+            ? '进行中' : sectionClock.format(new Date(section.ended_at * 1000));
+        for (const value of [begin, end, ...voteTypes.map(type => section.responses[type.key]), section.total]) {
+            row.insertCell().textContent = value;
+        }
+    }
+    wrapper.appendChild(table);
+    return wrapper;
 }
 
 function showHistoryMessage(message) {
@@ -146,6 +211,14 @@ async function loadHistory() {
                 counts.appendChild(count);
             }
             row.appendChild(counts);
+            if (item.sections?.length) {
+                const details = document.createElement('details');
+                details.className = 'section-details';
+                const summary = document.createElement('summary');
+                summary.textContent = '查看分段';
+                details.append(summary, makeSectionTable(item.sections));
+                row.appendChild(details);
+            }
             list.appendChild(row);
         }
         historyList.replaceChildren(list);
@@ -156,6 +229,12 @@ async function loadHistory() {
 
 startButton.addEventListener('click', () => changeRound('/start', '未能开始反馈，请重试。'));
 endButton.addEventListener('click', () => changeRound('/end', '未能结束反馈，请重试。'));
+segmentationMode.addEventListener('change', () => {
+    changeRound('/timeline/mode?mode=' + segmentationMode.value, '未能切换分段方式，请重试。', timelineError);
+});
+nextSectionButton.addEventListener('click', () => {
+    changeRound('/timeline/next', '未能开启下一题，请检查本轮状态。', timelineError);
+});
 historyPanel.addEventListener('toggle', () => {
     if (historyPanel.open) {
         loadHistory();

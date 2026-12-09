@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([string]$OutputDirectory = 'dist')
 
 $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '..')
@@ -11,7 +11,7 @@ try {
         '--hidden-import', 'serial.tools.list_ports_windows',
         '--hidden-import', 'uvicorn.loops.asyncio',
         '--hidden-import', 'uvicorn.protocols.http.h11_impl',
-        '--workpath', 'build/pyinstaller', '--distpath', 'dist', '--specpath', 'build',
+        '--workpath', 'build/pyinstaller', '--distpath', $OutputDirectory, '--specpath', 'build',
         'packaging/windows_launcher.py'
     )
     python -m PyInstaller @options

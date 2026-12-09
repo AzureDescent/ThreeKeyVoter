@@ -16,9 +16,10 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import Literal
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
@@ -70,6 +71,21 @@ def end_session() -> dict:
     """结束当前投票并保存历史记录。"""
     with _STATE_LOCK:
         STATE.end_session()
+        return STATE.snapshot()
+
+
+@app.post("/timeline/mode")
+def set_segmentation_mode(mode: Literal["manual", "smart"]) -> dict:
+    with _STATE_LOCK:
+        STATE.set_segmentation_mode(mode)
+        return STATE.snapshot()
+
+
+@app.post("/timeline/next")
+def next_section() -> dict:
+    with _STATE_LOCK:
+        if not STATE.next_section():
+            raise HTTPException(status_code=409, detail="Manual segmentation requires an active round")
         return STATE.snapshot()
 
 

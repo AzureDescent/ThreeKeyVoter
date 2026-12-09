@@ -299,3 +299,5 @@ cd ThreeKeyVoter
 见 [project_task.md](project_task.md)。
 
 Windows 演示的批量固件配置、EXE 打包与联调验收见 [演示交付计划](docs/acceptance/demo-integration.md)。
+
+教师页的投票时间图滚动显示最近 60 秒的每秒票数。人工分段在换题时点「下一题」；智能分段在 15 秒没有新票、随后收到新票时开启下一题。分段记录显示每题起止时间和各类票数，结束本轮后可从历史中展开查看。
