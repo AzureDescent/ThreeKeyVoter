@@ -1,5 +1,7 @@
 # ThreeKeyVoter Windows 演示交付计划
 
+本文记录独立学生端与独立网关固件的验收。当前统一固件的安装和 `id.cfg` 配置见 [USB 配置盘说明](../../firmware/usb-config/README.md)。
+
 目标是让操作员接上网关后，双击 `ThreeKeyVoter.exe` 打开本机浏览器，页面自动识别网关并显示在线学生端。现场准备 1 台真实网关和 3–4 台 ESP32-S3 N16R8 学生端。
 
 ## 交付步骤与验收

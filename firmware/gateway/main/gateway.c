@@ -57,6 +57,7 @@
 #include "esp_now.h"
 
 #include "tkv_protocol.h"
+#include "tkv_roles.h"
 
 static const char *TAG = "gateway";
 
@@ -414,7 +415,7 @@ static void mock_tick(void)
 }
 #endif
 
-void app_main(void)
+void tkv_run_gateway(void)
 {
 #if GATEWAY_SELF_MOCK
     ESP_LOGI(TAG, "ThreeKeyVoter gateway —— 自产 Mock Data 模式（走完整处理路径）");
@@ -477,3 +478,10 @@ void app_main(void)
         emit_gw(now_ms());
     }
 }
+
+#ifndef TKV_USB_CONFIG
+void app_main(void)
+{
+    tkv_run_gateway();
+}
+#endif
