@@ -14,13 +14,13 @@
  *
  * 硬件（ESP32-S3 N16R8）
  * ----------------------
- *   按键模块 VCC -> 3V3，GND -> GND，OUT -> GPIO4 / GPIO5 / GPIO6
+ *   按键模块 VCC -> 3V3，GND -> GND，OUT -> GPIO16 / GPIO17 / GPIO18
  *   模块为「按下输出高电平、释放输出低电平」，所以固件用内部下拉 + 高电平有效。
  *
  * 烧录注意
  * --------
- *   MY_NODE_ID 每块学生板必须不同（1/2/3）；gw_mac 必须改成网关启动时
- *   实际打印出来的 MAC。
+ *   通过 provision_student.ps1 写入每块板唯一的 node_id。
+ *   gw_mac 是本批固件共用的网关地址，须与网关启动日志一致。
  * ============================================================================
  */
 
@@ -37,6 +37,7 @@
 #include <esp_system.h>
 #include <esp_wifi.h>
 #include <esp_now.h>
+#include <nvs.h>
 #include <nvs_flash.h>
 #include <driver/gpio.h>
 
@@ -45,13 +46,12 @@
 
 static const char *TAG = "student";
 
-// ===================== 配置区（这里改！）=====================
-#define MY_NODE_ID          1       // student1=1，student2=2，student3=3
+// ======================== 批次共用配置 ========================
 #define HEARTBEAT_PERIOD_MS 2000
 
-#define GPIO_KEY1           GPIO_NUM_4
-#define GPIO_KEY2           GPIO_NUM_5
-#define GPIO_KEY3           GPIO_NUM_6
+#define GPIO_KEY1           GPIO_NUM_16
+#define GPIO_KEY2           GPIO_NUM_17
+#define GPIO_KEY3           GPIO_NUM_18
 
 /* 按键有效电平：
  *   1 = 按下为高电平（本项目的按键模块，配内部下拉）
@@ -63,7 +63,7 @@ static const char *TAG = "student";
 #define KEY_DEBOUNCE_SAMPLES 2
 
 // 网关MAC，改成网关串口打印的真实MAC
-static const uint8_t gw_mac[6] = {0xF8,0x5B,0x1B,0x9A,0x61,0xF0};
+static const uint8_t gw_mac[6] = {0xF8, 0x5B, 0x1B, 0x9B, 0xC9, 0xE8};
 // ===========================================================
 
 typedef struct {
@@ -85,7 +85,29 @@ static key_t s_keys[] = {
 #define KEY_COUNT (sizeof(s_keys) / sizeof(s_keys[0]))
 
 static uint32_t seq_cnt = 0;
+static uint8_t node_id;
 static esp_now_peer_info_t peer_info = {0};
+
+static esp_err_t load_node_id(void)
+{
+    esp_err_t ret = nvs_flash_init_partition("student_cfg");
+    if (ret != ESP_OK) {
+        return ret;
+    }
+
+    nvs_handle_t config;
+    ret = nvs_open_from_partition("student_cfg", "student", NVS_READONLY, &config);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+
+    ret = nvs_get_u8(config, "node_id", &node_id);
+    nvs_close(config);
+    if (ret == ESP_OK && (node_id == 0 || node_id > MAX_NODES)) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    return ret;
+}
 
 /* ===========================================================================
  * ESP-NOW 发送
@@ -95,14 +117,16 @@ static esp_now_peer_info_t peer_info = {0};
 static void esp_now_send_cb(const esp_now_send_info_t *tx_info, esp_now_send_status_t status)
 {
     (void)tx_info;
-    (void)status;
+    if (status != ESP_NOW_SEND_SUCCESS) {
+        ESP_LOGW(TAG, "ESP-NOW delivery failed");
+    }
 }
 
 static esp_err_t send_vote_pkt(uint8_t vote_type)
 {
     vote_packet_t pkt;
     pkt.ver = PROTOCOL_VERSION;
-    pkt.node_id = MY_NODE_ID;
+    pkt.node_id = node_id;
     pkt.vote = vote_type;
     pkt.sequence = seq_cnt++;
 
@@ -177,25 +201,18 @@ static void keys_poll(void)
 }
 
 /* ===========================================================================
- * 心跳
- * ========================================================================= */
-
-static void heartbeat_task(void *arg)
-{
-    (void)arg;
-    for (;;) {
-        send_vote_pkt(VOTE_HEARTBEAT);
-        vTaskDelay(pdMS_TO_TICKS(HEARTBEAT_PERIOD_MS));
-    }
-}
-
-/* ===========================================================================
  * 入口
  * ========================================================================= */
 
 void app_main(void)
 {
-    ESP_LOGI(TAG, "ThreeKeyVoter Student Node ID=%u (IDF %s)", MY_NODE_ID, esp_get_idf_version());
+    esp_err_t config_result = load_node_id();
+    if (config_result != ESP_OK) {
+        ESP_LOGE(TAG, "Configure node_id (1..%u) with provision_student.ps1: %s",
+                 MAX_NODES, esp_err_to_name(config_result));
+        return;
+    }
+    ESP_LOGI(TAG, "ThreeKeyVoter Student Node ID=%u (IDF %s)", node_id, esp_get_idf_version());
     ESP_LOGI(TAG, "gateway MAC: %02X:%02X:%02X:%02X:%02X:%02X  channel %d",
              gw_mac[0], gw_mac[1], gw_mac[2], gw_mac[3], gw_mac[4], gw_mac[5],
              ESPNOW_CHANNEL);
@@ -227,9 +244,14 @@ void app_main(void)
     /* 板载 WS2812：绿色 1 Hz 闪烁，表示固件在运行 */
     status_led_start_blink();
 
-    xTaskCreate(heartbeat_task, "heartbeat", 2048, NULL, 5, NULL);
-
+    const TickType_t heartbeat_period = pdMS_TO_TICKS(HEARTBEAT_PERIOD_MS);
+    TickType_t last_heartbeat = xTaskGetTickCount() - heartbeat_period;
     for (;;) {
+        TickType_t now = xTaskGetTickCount();
+        if (now - last_heartbeat >= heartbeat_period) {
+            send_vote_pkt(VOTE_HEARTBEAT);
+            last_heartbeat = now;
+        }
         keys_poll();
         vTaskDelay(pdMS_TO_TICKS(KEY_POLL_INTERVAL_MS));
     }

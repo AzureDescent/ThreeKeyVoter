@@ -41,6 +41,7 @@
 #include <string.h>
 
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
 #include "freertos/task.h"
 
 #include "esp_err.h"
@@ -283,11 +284,27 @@ static void handle_packet(const uint8_t *data, int len, const uint8_t *mac, int 
  * ESP-NOW 接收回调（仅真实链路模式需要）
  * ------------------------------------------------------------------------ */
 #if !GATEWAY_SELF_MOCK
+typedef struct {
+    vote_packet_t packet;
+    uint8_t mac[6];
+    int len;
+    int rssi;
+} pending_packet_t;
+
+static QueueHandle_t s_pending_packets;
+
 static void on_espnow_recv(const esp_now_recv_info_t *info, const uint8_t *data, int len)
 {
-    const uint8_t *src = info->src_addr;
-    int rssi = info->rx_ctrl ? info->rx_ctrl->rssi : 0;
-    handle_packet(data, len, src, rssi);
+    /* Wi-Fi 回调只复制数据，节点表和串口输出由 app_main 处理。 */
+    pending_packet_t pending = {
+        .len = len,
+        .rssi = info->rx_ctrl ? info->rx_ctrl->rssi : 0,
+    };
+    memcpy(pending.mac, info->src_addr, sizeof(pending.mac));
+    if (len >= (int)sizeof(pending.packet)) {
+        memcpy(&pending.packet, data, sizeof(pending.packet));
+    }
+    xQueueSend(s_pending_packets, &pending, 0);
 }
 #endif /* !GATEWAY_SELF_MOCK */
 
@@ -420,11 +437,12 @@ void app_main(void)
     }
 
 #if !GATEWAY_SELF_MOCK
-    if (wireless_init()) {
-        ESP_LOGI(TAG, "Wi-Fi + ESP-NOW 初始化完成，等待学生端数据…");
-    } else {
-        ESP_LOGW(TAG, "无线初始化失败");
+    s_pending_packets = xQueueCreate(32, sizeof(pending_packet_t));
+    if (!s_pending_packets || !wireless_init()) {
+        ESP_LOGE(TAG, "网关初始化失败");
+        return;
     }
+    ESP_LOGI(TAG, "Wi-Fi + ESP-NOW 初始化完成，等待学生端数据…");
 #endif
 
     ESP_LOGI(TAG, "PC 端解析规则：只处理以 '{' 开头的行，按 t 字段分发");
@@ -435,11 +453,25 @@ void app_main(void)
              MOCK_NODE_COUNT, MOCK_NODE_COUNT, MOCK_DROPOUT_MS, MOCK_RESUME_MS);
 #endif
 
+#if !GATEWAY_SELF_MOCK
+    const TickType_t heartbeat_period = pdMS_TO_TICKS(GW_HEARTBEAT_MS);
+    TickType_t last_heartbeat = xTaskGetTickCount();
+#endif
     while (true) {
-        vTaskDelay(pdMS_TO_TICKS(GW_HEARTBEAT_MS));
-
 #if GATEWAY_SELF_MOCK
+        vTaskDelay(pdMS_TO_TICKS(GW_HEARTBEAT_MS));
         mock_tick();
+#else
+        TickType_t now = xTaskGetTickCount();
+        TickType_t elapsed = now - last_heartbeat;
+        if (elapsed < heartbeat_period) {
+            pending_packet_t pending;
+            if (xQueueReceive(s_pending_packets, &pending, heartbeat_period - elapsed) == pdTRUE) {
+                handle_packet((const uint8_t *)&pending.packet, pending.len, pending.mac, pending.rssi);
+            }
+            continue;
+        }
+        last_heartbeat = now;
 #endif
         check_offline();
         emit_gw(now_ms());

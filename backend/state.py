@@ -22,6 +22,8 @@ VOTE_KEYS = {
 
 # 超过 3 秒没有收到 Gateway 心跳，认为 Gateway 离线
 GATEWAY_TIMEOUT_S = 3.0
+TIMELINE_WINDOW_S = 60
+SMART_GAP_S = 15
 
 TZ = timezone(timedelta(hours=8))
 
@@ -41,6 +43,11 @@ class SessionState:
 
         self._gateway_last_seen = 0.0
         self._updated_at = 0.0
+        self._segmentation_mode = "manual"
+        self._sections: list[dict] = []
+        self._vote_seconds: dict[int, dict[str, int]] = {}
+        self._last_vote_at: float | None = None
+        self._ended_at: float | None = None
 
         # 当前程序运行期间的历史记录
         self._history = []
@@ -68,7 +75,16 @@ class SessionState:
             self._apply_node(event, now)
 
         elif kind == "gw":
+            if self._gateway_timed_out(now):
+                self._last_vote_at = None
             self._gateway_last_seen = now
+            online = event.get("online")
+            if isinstance(online, list):
+                online_ids = {node for node in online if type(node) is int and node > 0}
+                for node_id in online_ids:
+                    self._node(node_id)
+                for node_id, record in self._nodes.items():
+                    record["online"] = node_id in online_ids
             self._updated_at = now
 
         else:
@@ -97,6 +113,7 @@ class SessionState:
 
         if self.status == "idle":
             self.status = "voting"
+            self._open_section(now)
 
         node_id = event.get("node")
 
@@ -106,6 +123,21 @@ class SessionState:
             rec["count"] += 1
 
         self._responses[key] += 1
+        if (
+            self._segmentation_mode == "smart"
+            and self._last_vote_at is not None
+            and now - self._last_vote_at >= SMART_GAP_S
+            and not self._gateway_timed_out(now)
+        ):
+            self._open_section(now)
+        self._sections[-1]["responses"][key] += 1
+        self._last_vote_at = now
+
+        second = int(now)
+        for expired in [at for at in self._vote_seconds if at <= second - TIMELINE_WINDOW_S]:
+            del self._vote_seconds[expired]
+        bucket = self._vote_seconds.setdefault(second, {})
+        bucket[key] = bucket.get(key, 0) + 1
         self._updated_at = now
 
     def _apply_node(self, event: dict, now: float) -> None:
@@ -129,6 +161,37 @@ class SessionState:
     # Session control
     # -------------------------
 
+    def _gateway_timed_out(self, now: float) -> bool:
+        return self._gateway_last_seen > 0 and now - self._gateway_last_seen >= GATEWAY_TIMEOUT_S
+
+    def _open_section(self, now: float) -> None:
+        if self._sections:
+            self._sections[-1]["ended_at"] = now
+        self._sections.append({
+            "number": len(self._sections) + 1,
+            "started_at": now,
+            "ended_at": None,
+            "responses": dict.fromkeys(VOTE_KEYS.values(), 0),
+        })
+
+    def _section_summaries(self) -> list[dict]:
+        return [
+            {**section, "responses": dict(section["responses"]),
+             "total": sum(section["responses"].values())}
+            for section in self._sections
+        ]
+
+    def set_segmentation_mode(self, mode: str) -> None:
+        if self._segmentation_mode != mode:
+            self._segmentation_mode = mode
+            self._last_vote_at = None
+
+    def next_section(self, now: float | None = None) -> bool:
+        if self.status != "voting" or self._segmentation_mode != "manual":
+            return False
+        self._open_section(time.time() if now is None else now)
+        return True
+
     def start_session(self, now: float | None = None) -> None:
 
         now = time.time() if now is None else now
@@ -141,6 +204,11 @@ class SessionState:
         self._responses = {
             key: 0 for key in VOTE_KEYS.values()
         }
+        self._sections.clear()
+        self._vote_seconds.clear()
+        self._last_vote_at = None
+        self._ended_at = None
+        self._open_section(now)
 
         for rec in self._nodes.values():
             rec["count"] = 0
@@ -156,6 +224,8 @@ class SessionState:
         now = time.time() if now is None else now
 
         responses = dict(self._responses)
+        self._sections[-1]["ended_at"] = now
+        self._ended_at = now
 
         # Дууссан санал хураалтын мэдээллийг хадгалах
         self._history.append({
@@ -166,6 +236,7 @@ class SessionState:
             ).isoformat(timespec="seconds"),
             "total": sum(responses.values()),
             "responses": responses,
+            "sections": self._section_summaries(),
         })
 
         self.status = "ended"
@@ -186,7 +257,7 @@ class SessionState:
         # Check Gateway heartbeat
         gateway_online = (
             self._gateway_last_seen > 0
-            and (now - self._gateway_last_seen) < GATEWAY_TIMEOUT_S
+            and not self._gateway_timed_out(now)
         )
 
         # Gateway offline means all nodes are offline
@@ -201,6 +272,7 @@ class SessionState:
         )
 
         ts = self._updated_at or now
+        cursor = self._ended_at if self._ended_at is not None else now
 
         return {
             "session_id": self.session_id,
@@ -213,6 +285,18 @@ class SessionState:
             "total": sum(self._responses.values()),
 
             "gateway_online": gateway_online,
+            "timeline": {
+                "mode": self._segmentation_mode,
+                "smart_gap": SMART_GAP_S,
+                "window": TIMELINE_WINDOW_S,
+                "cursor_at": cursor,
+                "points": [
+                    {"at": second, **bucket}
+                    for second, bucket in self._vote_seconds.items()
+                    if int(cursor) - TIMELINE_WINDOW_S < second <= int(cursor)
+                ],
+                "sections": self._section_summaries(),
+            },
 
             "nodes": [
                 {

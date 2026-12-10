@@ -166,10 +166,10 @@ idf.py -C <项目目录> mcp-server
 | BOOT 键 | GPIO0 |
 | 实测 MAC（学生端样例） | `F8:5B:1B:9B:C9:E8`（每块板不同，以串口打印为准） |
 | 本机串口 | 以设备管理器为准（本机曾枚举为 `COM41`） |
-| 按键 | 按键模块，**按下输出高电平、释放输出低电平**，接 GPIO4/5/6 |
+| 按键 | 按键模块，**按下输出高电平、释放输出低电平**，演示学生端接 GPIO16/17/18 |
 | 板载 LED | **WS2812 RGB（GPIO48，RMT 驱动）**，学生端用作绿色 1 Hz 状态闪烁；旁边红色 PWR / 绿色 TX / 蓝色 RX 小灯是硬件直连指示灯，软件控制不了 |
 
-因为 USB-C 走的是原生 USB Serial/JTAG，两个工程的 `sdkconfig.defaults` 已经把控制台配成 `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y`，`idf.py monitor` 直接就能看到输出。**注意要用标着 `USB` 的那个口，不是 UART 口。**
+两个工程的 `sdkconfig.defaults` 都将 UART0 配为主控制台，原生 USB Serial/JTAG 配为辅助输出。通过板上的 UART 或 USB 口都可以查看日志。已有本地 `sdkconfig` 的开发环境按[演示交付计划](docs/acceptance/demo-integration.md)新建构建配置。
 
 ## 编译 / 烧录 / 监视
 
@@ -178,10 +178,12 @@ idf.py -C <项目目录> mcp-server
 
 cd firmware\student
 idf.py build
-idf.py -p COM41 flash monitor    # COM41 换成实际端口（USB 串行设备）；退出按 Ctrl+]
+idf.py -p COM41 flash             # COM41 换成实际端口
+./provision_student.ps1 -Port COM41 -NodeId 1
+idf.py -p COM41 monitor           # 退出按 Ctrl+]
 ```
 
-网关工程把 `student` 换成 `gateway` 即可。目标芯片已经写进各自的 `sdkconfig.defaults`（`esp32s3`），正常情况下不需要再 `set-target`。
+网关工程把 `student` 换成 `gateway`，并跳过节点配置。目标芯片已经写进各自的 `sdkconfig.defaults`（`esp32s3`），正常情况下不需要再 `set-target`。
 
 > **烧录提示**：v6.1 起 `idf.py flash` 默认是「快速重刷」——只写变化的 flash 区域，写完会校验，校验失败才全量重写。平时开发这么用很快；但**换新板子、芯片被擦干净、或者烧录行为可疑时**，用 `idf.py -p COM41 flash -a monitor` 强制全量写入。
 
@@ -274,7 +276,7 @@ cd ThreeKeyVoter
 → 忘了激活环境，回到上面执行 `export.ps1`。
 
 **`idf.py monitor` 没有任何输出**
-→ 先确认端口选的是「USB 串行设备」那个 COM 口（插原生 USB 口），不是 UART 口、也不是蓝牙虚拟串口。本仓库两个工程的控制台已按实测结果配置好。
+→ 先用 `python -m serial.tools.list_ports -v` 确认板卡对应的 COM 口。新固件可以从原生 USB 或板载 USB-UART 串口输出日志，旧本地构建可能仍只配置了其中一个端口。
 
 **提示串口被占用 / 无法打开**
 → 关掉其它正在 `monitor` 的窗口。
@@ -295,3 +297,7 @@ cd ThreeKeyVoter
 ## 任务书
 
 见 [project_task.md](project_task.md)。
+
+Windows 演示的批量固件配置、EXE 打包与联调验收见 [演示交付计划](docs/acceptance/demo-integration.md)。
+
+教师页的投票时间图滚动显示最近 60 秒的每秒票数。人工分段在换题时点「下一题」；智能分段在 15 秒没有新票、随后收到新票时开启下一题。分段记录显示每题起止时间和各类票数，结束本轮后可从历史中展开查看。

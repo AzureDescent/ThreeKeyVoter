@@ -17,9 +17,13 @@ from __future__ import annotations
 
 import json
 import time
+from collections import deque
 
 ESPRESSIF_VID = 0x303A
+CH343_USB_ID = (0x1A86, 0x55D3)
 RECONNECT_DELAY = 2.0
+HEARTBEAT_DEADLINE = 3.0
+MAX_LINE_BYTES = 4096
 
 
 def parse_line(text: str) -> dict | None:
@@ -28,74 +32,86 @@ def parse_line(text: str) -> dict | None:
     if not text.startswith("{"):
         return None
     try:
-        return json.loads(text)
+        event = json.loads(text)
+        return event if isinstance(event, dict) else {"t": "__bad_json__"}
     except json.JSONDecodeError:
         return {"t": "__bad_json__"}
 
 
-def find_espressif_port() -> str | None:
-    """按 Espressif 的 USB VID 找串口；找不到返回 None。"""
+def gateway_candidates() -> list[str]:
+    """原生 USB 和板载 CH343 都可能是学生端，必须继续等网关心跳。"""
     from serial.tools import list_ports
 
-    candidates = [
-        p for p in list_ports.comports()
-        if p.vid == ESPRESSIF_VID
-    ]
+    return [p.device for p in sorted(list_ports.comports())
+            if p.vid == ESPRESSIF_VID or (p.vid, p.pid) == CH343_USB_ID]
 
-    if len(candidates) == 1:
-        return candidates[0].device
 
-    if not candidates:
-        return None
+def is_gateway_heartbeat(event: dict) -> bool:
+    return (
+        event.get("t") == "gw"
+        and type(event.get("uptime")) is int
+        and type(event.get("rx")) is int
+        and type(event.get("ch")) is int
+        and isinstance(event.get("online"), list)
+        and all(type(node) is int and 1 <= node <= 255 for node in event["online"])
+    )
 
-    devices = ", ".join(p.device for p in candidates)
-    print(f"[source] 检测到多个 ESP32 串口：{devices}，请只保留一个 Gateway", flush=True)
-    return None
+
+def _read_port(port: str, baud: int, probe: bool):
+    import serial
+
+    ser = serial.Serial(baudrate=baud, timeout=0.2)
+    ser.port = port
+    ser.dtr = ser.rts = False
+    with ser:
+        confirmed = not probe
+        deadline = time.monotonic() + HEARTBEAT_DEADLINE
+        pending = deque(maxlen=64)
+        buf = b""
+        discard_line = False
+        while not probe or time.monotonic() < deadline:
+            chunk = ser.read(ser.in_waiting or 1)
+            if not chunk:
+                continue
+            *lines, tail = (buf + chunk).split(b"\n")
+            if len(tail) > MAX_LINE_BYTES:
+                buf = b""
+                discard_tail = True
+            else:
+                buf = tail
+                discard_tail = discard_line and not lines
+
+            for index, line in enumerate(lines):
+                if len(line) > MAX_LINE_BYTES or (index == 0 and discard_line):
+                    continue
+                event = parse_line(line.decode("utf-8", "replace"))
+                if event is None:
+                    continue
+                if is_gateway_heartbeat(event):
+                    deadline = time.monotonic() + HEARTBEAT_DEADLINE
+                    if not confirmed:
+                        confirmed = True
+                        print(f"[source] 网关已连接 {port} @ {baud}", flush=True)
+                        yield from pending
+                        pending.clear()
+                if confirmed:
+                    yield event
+                elif event.get("t") in ("node", "vote"):
+                    pending.append(event)
+            discard_line = discard_tail
 
 
 def iter_serial(port: str | None = None, baud: int = 115200):
-    """持续寻找并读取串口；断线或未插入时自动重试。"""
+    """持续寻找并读取网关串口；断线或心跳中断后重新扫描。"""
     import serial
 
     while True:
-        current_port = port or find_espressif_port()
-
-        if current_port is None:
-            print("[source] 未检测到 ESP32，2 秒后重新搜索...", flush=True)
-            time.sleep(RECONNECT_DELAY)
-            continue
-
-        try:
-            with serial.Serial(current_port, baud, timeout=1) as ser:
-                print(f"[source] 已连接 {current_port} @ {baud}", flush=True)
-                buf = b""
-
-                while True:
-                    chunk = ser.read(4096)
-                    if not chunk:
-                        continue
-
-                    buf += chunk
-                    while b"\n" in buf:
-                        line, buf = buf.split(b"\n", 1)
-                        event = parse_line(line.decode("utf-8", "replace"))
-                        if event is not None:
-                            yield event
-
-        except KeyboardInterrupt:
-            return
-
-        except Exception as exc:
-            print(
-                f"[source] 串口断开：{exc}，{RECONNECT_DELAY:.0f} 秒后重新搜索",
-                flush=True
-            )
-            time.sleep(RECONNECT_DELAY)
-
-            # 手动指定端口时继续尝试该端口；
-            # 自动检测模式则重新扫描所有 ESP32。
-            if port is not None:
-                continue
+        for candidate in ([port] if port else gateway_candidates()):
+            try:
+                yield from _read_port(candidate, baud, probe=port is None)
+            except (OSError, serial.SerialException) as exc:
+                print(f"[source] {candidate}: {exc}", flush=True)
+        time.sleep(RECONNECT_DELAY)
 
 def iter_replay(path: str, interval: float = 0.05):
     """按固定间隔回放录制文件，跑完即结束（服务继续用最后的状态对外提供）。"""
