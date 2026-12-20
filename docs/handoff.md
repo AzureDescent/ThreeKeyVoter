@@ -39,7 +39,7 @@ button_active=high
 
 解析规则：同一块板的按键 GPIO 必须互不相同；`green_gpio`/`red_gpio` 只用于教师端，三个学生映射项只用于学生端，`button_active` 可用于学生端和教师端（网关不能使用）。可用 GPIO 为 `1、2、4–18、21、38–42、47`，避开启动配置、原生 USB、Flash/PSRAM、UART 日志和板载灯引脚。保存后安全弹出并重启，启动日志会打印生效的映射，例如 `GREEN=GPIO18 START, RED=GPIO16 END` 或 `keys: UNDERSTAND=GPIO18 UNSURE=GPIO16 NOT_UNDERSTAND=GPIO17`。完整说明见[配置盘说明](../firmware/usb-config/README.md)。
 
-教师板当前已回滚到独立教师固件。2026-12-21 的受控实机验证发现：回读 `tkv_config`（0x18a000–0x289fff）后，数据区 0x0–0xFAFFF 与 `teacher.bin` 完全一致，但末尾 0xFB000–0xFFFFF 的 wear-leveling 状态/配置区仍是旧卷内容（CRC `0xe6b9ae9f`、device `0x04cd199b`，而不是 `teacher.bin` 的 `0xea62e2f6`、`0xbc370171`）。因此该板上的配置卷并不一致：只刷统一应用后能启动，但挂载报 `No filesystem detected`，停在配置模式；随后单独补写 `0x285000` 起的 20 KiB WL 元数据也失败。详见下方“受控实机验证记录”。
+教师板当前已回滚到独立教师固件，**按当前决定保持现状、不再尝试把这块板切到统一固件**：教师板只作为黑盒使用，只要绿/红键控制和 ESP-NOW 控制帧功能正常即可，配置盘写入故障不阻塞教学使用。2026-12-21 的受控实机验证发现：回读 `tkv_config`（0x18a000–0x289fff）后，数据区 0x0–0xFAFFF 与 `teacher.bin` 完全一致，但末尾 0xFB000–0xFFFFF 的 wear-leveling 状态/配置区仍是旧卷内容（CRC `0xe6b9ae9f`、device `0x04cd199b`，而不是 `teacher.bin` 的 `0xea62e2f6`、`0xbc370171`）。因此该板上的配置卷并不一致：只刷统一应用后能启动，但挂载报 `No filesystem detected`，停在配置模式；随后单独补写 `0x285000` 起的 20 KiB WL 元数据也失败。详见下方“受控实机验证记录”。
 
 ## 已验证的行为
 
@@ -81,6 +81,7 @@ idf.py -C firmware/usb-config -B "$repo/build/teacher-control-fw" "-DSDKCONFIG=$
 
 ## 后续待测
 
-- 教师板 `tkv_config` 末尾的 wear-leveling 状态/配置区（绝对地址 `0x285000–0x289fff`）写入异常已由回读和补写实验确认：数据区可正常写入，末尾元数据停留在旧卷，导致配置卷无法挂载。该板暂继续使用独立教师固件。要切统一固件，优先换一块配置盘正常的教师板验证 `role=teacher` 与映射；或实现只读配置路径（不经过 USB MSC 写盘）、更小配置分区、NVS 等绕过方案（均尚未实现）。不要在该板上重复整卷 1 MiB 写入或 `0x285000` 修复。
-- 在实机上验证 `green_gpio`/`red_gpio` 与 `understand_gpio`/`unsure_gpio`/`not_understand_gpio` 映射：用接错线的板子修改 `id.cfg` 后，核对启动日志和按键动作。本次因教师板配置盘无法挂载而未能完成。
+- 教师板 `tkv_config` 末尾的 wear-leveling 状态/配置区（绝对地址 `0x285000–0x289fff`）写入异常已由回读和补写实验确认：数据区可正常写入，末尾元数据停留在旧卷，导致配置卷无法挂载。**当前决定：该板继续使用独立教师固件，作为黑盒使用，不再在它上面尝试统一固件或修复配置盘。** 如果以后确实要把某块教师板切到统一固件，应优先换配置盘正常的板子验证 `role=teacher` 与映射；或实现只读配置路径（不经过 USB MSC 写盘）、更小配置分区、NVS 等绕过方案（均尚未实现）。不要在该板上重复整卷 1 MiB 写入或 `0x285000` 修复。
+- 在实机上验证 `green_gpio`/`red_gpio` 与 `understand_gpio`/`unsure_gpio`/`not_understand_gpio` 映射：用接错线的板子修改 `id.cfg` 后，核对启动日志和按键动作。本次因教师板配置盘无法挂载而未能完成；学生端映射的实机验证可在接入学生板后进行。
+- 注意：独立教师固件的按键固定为 GPIO16（绿）/GPIO18（红）。如果某块教师板绿/红键焊错且仍使用独立固件，`id.cfg` 不会生效；需要重焊、改用配置盘正常的统一固件，或给独立教师固件加编译期 GPIO 配置（尚未实现）。
 - 多学生端并发和展示机试跑仍待验收。
