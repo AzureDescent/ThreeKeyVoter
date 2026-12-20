@@ -96,7 +96,7 @@ def _read_port(port: str, baud: int, probe: bool):
                         pending.clear()
                 if confirmed:
                     yield event
-                elif event.get("t") in ("node", "vote"):
+                elif event.get("t") in ("node", "vote", "control"):
                     pending.append(event)
             discard_line = discard_tail
 

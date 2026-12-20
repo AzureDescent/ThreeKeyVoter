@@ -71,6 +71,16 @@ class SessionState:
         if kind == "vote":
             self._apply_vote(event, now)
 
+        elif kind == "control":
+            action = event.get("action")
+            if action == "start":
+                if self.status != "voting":
+                    self.start_session(now)
+            elif action == "end":
+                self.end_session(now)
+            else:
+                self._dropped["bad"] += 1
+
         elif kind == "node":
             self._apply_node(event, now)
 

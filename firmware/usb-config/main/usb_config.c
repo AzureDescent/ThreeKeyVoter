@@ -29,8 +29,8 @@ static const char *usb_strings[] = {
     "ThreeKeyVoter Serial", "ThreeKeyVoter Config",
 };
 static const char *default_cfg =
-    "# Set role to gateway or student, then safely eject and restart the board.\r\n"
-    "# Students also need node_id (1-8) and the Wi-Fi STA MAC of the gateway.\r\n"
+    "# Set role to gateway, student or teacher, then safely eject and restart.\r\n"
+    "# Student and teacher need gateway_mac. Student also needs node_id (1-8).\r\n"
     "role=unconfigured\r\n"
     "# node_id=1\r\n"
     "# gateway_mac=F8:5B:1B:9B:C9:E8\r\n";
@@ -99,12 +99,14 @@ void app_main(void)
     tkv_id_config_t config = {0};
     wl_handle_t local = WL_INVALID_HANDLE;
     const char *config_error = "Cannot mount configuration volume";
+    ESP_LOGI(TAG, "Mounting configuration volume");
     if (esp_vfs_fat_spiflash_mount_rw_wl(VOLUME_PATH, PARTITION_NAME, &fat_cfg, &local) == ESP_OK) {
         config_error = read_configuration(&config, mac);
         ESP_ERROR_CHECK(esp_vfs_fat_spiflash_unmount_rw_wl(VOLUME_PATH, local));
     }
 
     /* Drop the local FAT mount before exposing these sectors to the USB host. */
+    ESP_LOGI(TAG, "Starting USB configuration disk and CDC");
     wl_handle_t disk = WL_INVALID_HANDLE;
     ESP_ERROR_CHECK(wl_mount(partition, &disk));
     const tinyusb_msc_storage_config_t storage_cfg = {
@@ -131,13 +133,17 @@ void app_main(void)
         ESP_LOGW(TAG, "Configuration only: %s", config_error);
     }
 
-    ESP_ERROR_CHECK(tinyusb_console_init(TINYUSB_CDC_ACM_0));
+    if (config.role != TKV_ROLE_TEACHER) {
+        ESP_ERROR_CHECK(tinyusb_console_init(TINYUSB_CDC_ACM_0));
+    }
     if (config_error) {
         ESP_LOGW(TAG, "Configuration only: %s", config_error);
         return;
     }
     if (config.role == TKV_ROLE_GATEWAY) {
         tkv_run_gateway();
+    } else if (config.role == TKV_ROLE_TEACHER) {
+        tkv_run_teacher(config.gateway_mac, config.button_active_low);
     } else {
         tkv_run_student(config.node_id, config.gateway_mac);
     }

@@ -113,6 +113,9 @@ static node_t s_nodes[MAX_NODES];
 static uint32_t s_rx_total = 0;      /* 有效投票总数 */
 static uint32_t s_dedup_drop = 0;    /* 因 sequence 重复被丢弃的包 */
 static uint32_t s_bad_packet = 0;    /* 长度 / 版本 / 取值非法的包 */
+static uint8_t s_teacher_mac[6];
+static uint32_t s_teacher_seq;
+static bool s_teacher_seen;
 
 static uint32_t now_ms(void)
 {
@@ -142,6 +145,25 @@ static void emit_node(uint8_t node_id, bool online, uint32_t count)
     snprintf(buf, sizeof(buf),
              "{\"t\":\"node\",\"node\":%u,\"online\":%s,\"count\":%lu}",
              (unsigned)node_id, online ? "true" : "false", (unsigned long)count);
+    write_line(buf);
+}
+
+static void handle_teacher(const vote_packet_t *pkt, const uint8_t mac[6], int len)
+{
+    if (len != sizeof(*pkt) || (pkt->vote != SESSION_START && pkt->vote != SESSION_END)) {
+        s_bad_packet++;
+        return;
+    }
+    if (s_teacher_seen && s_teacher_seq == pkt->sequence && memcmp(s_teacher_mac, mac, 6) == 0) {
+        s_dedup_drop++;
+        return;
+    }
+    s_teacher_seen = true;
+    s_teacher_seq = pkt->sequence;
+    memcpy(s_teacher_mac, mac, sizeof(s_teacher_mac));
+    char buf[96];
+    snprintf(buf, sizeof(buf), "{\"t\":\"control\",\"action\":\"%s\",\"seq\":%lu}",
+             pkt->vote == SESSION_START ? "start" : "end", (unsigned long)pkt->sequence);
     write_line(buf);
 }
 
@@ -237,7 +259,11 @@ static void handle_packet(const uint8_t *data, int len, const uint8_t *mac, int 
         ESP_LOGW(TAG, "协议版本不匹配：收到 %u，期望 %u", (unsigned)pkt.ver, PROTOCOL_VERSION);
         return;
     }
-    if (pkt.node_id == 0 || pkt.node_id > MAX_NODES) {
+    if (pkt.node_id == TEACHER_NODE_ID) {
+        handle_teacher(&pkt, mac, len);
+        return;
+    }
+    if (pkt.node_id > MAX_NODES) {
         s_bad_packet++;
         ESP_LOGW(TAG, "node_id 越界：%u", (unsigned)pkt.node_id);
         return;
@@ -479,7 +505,7 @@ void tkv_run_gateway(void)
     }
 }
 
-#ifndef TKV_USB_CONFIG
+#ifndef TKV_CUSTOM_ENTRY
 void app_main(void)
 {
     tkv_run_gateway();

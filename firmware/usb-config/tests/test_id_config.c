@@ -28,6 +28,12 @@ int main(void)
     assert(config.role == TKV_ROLE_STUDENT && config.node_id == 8);
     assert(memcmp(config.gateway_mac, mac, sizeof(mac)) == 0);
 
+    char teacher[] = "role=teacher\r\ngateway_mac=f8:5b:1b:9b:c9:e8\r\nbutton_active=low\r\n";
+    assert(tkv_parse_id_cfg(teacher, &config) == NULL);
+    assert(config.role == TKV_ROLE_TEACHER && config.button_active_low && config.node_id == 0);
+    expect_invalid("role=teacher\nbutton_active=low");
+    expect_invalid("role=teacher\ngateway_mac=f8:5b:1b:9b:c9:e8\nbutton_active=invalid");
+
     expect_invalid("role=unconfigured");
     expect_invalid("role=student\nnode_id=1");
     expect_invalid("role=gateway\nrole=student");
