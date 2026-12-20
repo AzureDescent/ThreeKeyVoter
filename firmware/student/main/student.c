@@ -16,11 +16,12 @@
  * ----------------------
  *   按键模块 VCC -> 3V3，GND -> GND，OUT -> GPIO16 / GPIO17 / GPIO18
  *   模块为「按下输出高电平、释放输出低电平」，所以固件用内部下拉 + 高电平有效。
+ *   这是默认接线；配置盘固件会在启动时从 id.cfg 读取实际 GPIO 映射和有效电平。
  *
  * 烧录注意
  * --------
- *   独立学生固件通过 provision_student.ps1 配置 node_id，网关地址取默认值。
- *   配置盘固件从 id.cfg 读取 node_id 和网关地址。
+ *   独立学生固件通过 provision_student.ps1 配置 node_id，网关地址和按键映射取默认值。
+ *   配置盘固件从 id.cfg 读取 node_id、网关地址、GPIO 映射和有效电平。
  * ============================================================================
  */
 
@@ -51,15 +52,6 @@ static const char *TAG = "student";
 // ======================== 批次共用配置 ========================
 #define HEARTBEAT_PERIOD_MS 2000
 
-#define GPIO_KEY1           GPIO_NUM_16
-#define GPIO_KEY2           GPIO_NUM_17
-#define GPIO_KEY3           GPIO_NUM_18
-
-/* 按键有效电平：
- *   1 = 按下为高电平（本项目的按键模块，配内部下拉）
- *   0 = 按下为低电平（裸按键接 GND，配内部上拉） */
-#define BUTTON_ACTIVE_LEVEL 1
-
 /* 按键轮询间隔与消抖：连续 KEY_DEBOUNCE_SAMPLES 次采样一致才确认状态变化 */
 #define KEY_POLL_INTERVAL_MS 10
 #define KEY_DEBOUNCE_SAMPLES 2
@@ -77,15 +69,16 @@ typedef struct {
     uint8_t     same_count;
 } key_t;
 
+/* GPIO 由 tkv_run_student() / tkv_run_teacher() 在启动时按配置填入。 */
 static key_t student_keys[] = {
-    { .gpio = GPIO_KEY1, .name = "KEY1", .vote = VOTE_UNDERSTAND,     .vote_name = "UNDERSTAND"     },
-    { .gpio = GPIO_KEY2, .name = "KEY2", .vote = VOTE_UNSURE,         .vote_name = "UNSURE"         },
-    { .gpio = GPIO_KEY3, .name = "KEY3", .vote = VOTE_NOT_UNDERSTAND, .vote_name = "NOT_UNDERSTAND" },
+    { .name = "KEY1", .vote = VOTE_UNDERSTAND,     .vote_name = "UNDERSTAND"     },
+    { .name = "KEY2", .vote = VOTE_UNSURE,         .vote_name = "UNSURE"         },
+    { .name = "KEY3", .vote = VOTE_NOT_UNDERSTAND, .vote_name = "NOT_UNDERSTAND" },
 };
 
 static key_t teacher_keys[] = {
-    { .gpio = GPIO_KEY1, .name = "GREEN", .vote = SESSION_START, .vote_name = "START" },
-    { .gpio = GPIO_KEY3, .name = "RED", .vote = SESSION_END, .vote_name = "END" },
+    { .name = "GREEN", .vote = SESSION_START, .vote_name = "START" },
+    { .name = "RED", .vote = SESSION_END, .vote_name = "END" },
 };
 static key_t *s_keys;
 static size_t key_count;
@@ -264,28 +257,42 @@ static void run_remote(uint8_t id, const uint8_t gateway_mac[6], key_t *keys,
     }
 }
 
-void tkv_run_student(uint8_t id, const uint8_t gateway_mac[6])
+void tkv_run_student(uint8_t id, const uint8_t gateway_mac[6],
+                     const tkv_student_keys_t *keys)
 {
+    student_keys[0].gpio = (gpio_num_t)keys->understand_gpio;
+    student_keys[1].gpio = (gpio_num_t)keys->unsure_gpio;
+    student_keys[2].gpio = (gpio_num_t)keys->not_understand_gpio;
     ESP_LOGI(TAG, "ThreeKeyVoter Student Node ID=%u (IDF %s)", id, esp_get_idf_version());
-    ESP_LOGI(TAG, "keys: KEY1=GPIO%d KEY2=GPIO%d KEY3=GPIO%d, active level=%s",
-             GPIO_KEY1, GPIO_KEY2, GPIO_KEY3, BUTTON_ACTIVE_LEVEL ? "HIGH" : "LOW");
+    ESP_LOGI(TAG, "keys: UNDERSTAND=GPIO%d UNSURE=GPIO%d NOT_UNDERSTAND=GPIO%d, active level=%s",
+             keys->understand_gpio, keys->unsure_gpio, keys->not_understand_gpio,
+             keys->active_low ? "LOW" : "HIGH");
     run_remote(id, gateway_mac, student_keys, sizeof(student_keys) / sizeof(student_keys[0]),
-               BUTTON_ACTIVE_LEVEL);
+               keys->active_low ? 0 : 1);
 }
 
-void tkv_run_teacher(const uint8_t gateway_mac[6], bool active_low)
+void tkv_run_teacher(const uint8_t gateway_mac[6],
+                     const tkv_teacher_keys_t *keys)
 {
     TAG = "teacher";
+    teacher_keys[0].gpio = (gpio_num_t)keys->green_gpio;
+    teacher_keys[1].gpio = (gpio_num_t)keys->red_gpio;
     ESP_LOGI(TAG, "GREEN=GPIO%d START, RED=GPIO%d END, active level=%s",
-             GPIO_KEY1, GPIO_KEY3, active_low ? "LOW" : "HIGH");
+             keys->green_gpio, keys->red_gpio, keys->active_low ? "LOW" : "HIGH");
     run_remote(TEACHER_NODE_ID, gateway_mac, teacher_keys,
-               sizeof(teacher_keys) / sizeof(teacher_keys[0]), active_low ? 0 : 1);
+               sizeof(teacher_keys) / sizeof(teacher_keys[0]), keys->active_low ? 0 : 1);
 }
 
 #ifndef TKV_CUSTOM_ENTRY
 void app_main(void)
 {
-    static const uint8_t default_gateway_mac[6] = {0xF8, 0x5B, 0x1B, 0x9B, 0xC9, 0xE8};
+    static const uint8_t default_gateway_mac[6] = {0xF8, 0x5B, 0x1B, 0x9A, 0x61, 0xF0};
+    static const tkv_student_keys_t default_keys = {
+        .understand_gpio = TKV_DEFAULT_STUDENT_UNDERSTAND_GPIO,
+        .unsure_gpio = TKV_DEFAULT_STUDENT_UNSURE_GPIO,
+        .not_understand_gpio = TKV_DEFAULT_STUDENT_NOT_UNDERSTAND_GPIO,
+        .active_low = false,
+    };
     uint8_t id;
     esp_err_t config_result = load_node_id(&id);
     if (config_result != ESP_OK) {
@@ -293,6 +300,6 @@ void app_main(void)
                  MAX_NODES, esp_err_to_name(config_result));
         return;
     }
-    tkv_run_student(id, default_gateway_mac);
+    tkv_run_student(id, default_gateway_mac, &default_keys);
 }
 #endif

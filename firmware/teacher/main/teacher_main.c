@@ -21,5 +21,10 @@ void app_main(void)
     for (size_t i = 0; i < sizeof(gateway_mac); i++) {
         gateway_mac[i] = (uint8_t)octets[i];
     }
-    tkv_run_teacher(gateway_mac, false);
+    static const tkv_teacher_keys_t default_keys = {
+        .green_gpio = TKV_DEFAULT_TEACHER_GREEN_GPIO,
+        .red_gpio = TKV_DEFAULT_TEACHER_RED_GPIO,
+        .active_low = false,
+    };
+    tkv_run_teacher(gateway_mac, &default_keys);
 }

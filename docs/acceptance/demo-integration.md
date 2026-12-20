@@ -18,7 +18,7 @@
 
 ## 构建与刷写固件
 
-从仓库根目录运行，先激活 ESP-IDF 6.1。用独立 `sdkconfig` 目录可以避开旧本地配置。本批学生端共用 `firmware/student/main/student.c` 中的网关地址，当前为 `F8:5B:1B:9B:C9:E8`（实机 COM41）。更换网关时，在确认新网关的 STA MAC 后统一改一次并重建学生固件。
+从仓库根目录运行，先激活 ESP-IDF 6.1。用独立 `sdkconfig` 目录可以避开旧本地配置。独立学生固件共用的默认网关地址在 `firmware/student/main/student.c` 中，已更新为当前网关 `F8:5B:1B:9A:61:F0`。更换网关时，在确认新网关的 STA MAC 后改一次并重建学生固件；使用统一配置盘固件时则直接改 `id.cfg`，不需要重建。
 
 ```powershell
 . "$env:IDF_PATH/export.ps1"
