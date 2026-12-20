@@ -31,9 +31,11 @@ static const char *usb_strings[] = {
 static const char *default_cfg =
     "# Set role to gateway, student or teacher, then safely eject and restart.\r\n"
     "# Student and teacher need gateway_mac. Student also needs node_id (1-8).\r\n"
+    "# Optional key mapping: teacher green_gpio/red_gpio, student\r\n"
+    "# understand_gpio/unsure_gpio/not_understand_gpio; button_active=high|low.\r\n"
     "role=unconfigured\r\n"
     "# node_id=1\r\n"
-    "# gateway_mac=F8:5B:1B:9B:C9:E8\r\n";
+    "# gateway_mac=F8:5B:1B:9A:61:F0\r\n";
 
 static bool partition_is_blank(const esp_partition_t *partition)
 {
@@ -143,8 +145,8 @@ void app_main(void)
     if (config.role == TKV_ROLE_GATEWAY) {
         tkv_run_gateway();
     } else if (config.role == TKV_ROLE_TEACHER) {
-        tkv_run_teacher(config.gateway_mac, config.button_active_low);
+        tkv_run_teacher(config.gateway_mac, &config.teacher_keys);
     } else {
-        tkv_run_student(config.node_id, config.gateway_mac);
+        tkv_run_student(config.node_id, config.gateway_mac, &config.student_keys);
     }
 }
