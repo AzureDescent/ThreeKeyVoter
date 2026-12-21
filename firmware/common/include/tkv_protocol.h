@@ -30,15 +30,20 @@
 #define VOTE_NOT_UNDERSTAND 2
 #define VOTE_HEARTBEAT      3
 
+/* 教师端复用 v1 帧，节点 0 专用于控制，学生节点仍为 1..MAX_NODES。 */
+#define TEACHER_NODE_ID     0
+#define SESSION_START      4
+#define SESSION_END        5
+
 /*
- * 学生端 -> 网关 的二进制包。
+ * 学生端或教师端发送给网关的二进制包。
  *
  * **必须带 __attribute__((packed))**：否则编译器会插入对齐填充，
  * 两端算出的 sizeof 不同、字段错位（表现为 node_id 读出天文数字）。
  */
 typedef struct {
     uint8_t  ver;       /* 协议版本，当前 = PROTOCOL_VERSION */
-    uint8_t  node_id;   /* 1..MAX_NODES，越界时网关丢弃并计入 bad */
-    uint8_t  vote;      /* VOTE_* 之一 */
+    uint8_t  node_id;   /* 1..MAX_NODES 为学生，TEACHER_NODE_ID 为教师 */
+    uint8_t  vote;      /* VOTE_* 或 SESSION_*，取决于节点角色 */
     uint32_t sequence;  /* 该节点自增序号，网关用它去重 */
 } __attribute__((packed)) vote_packet_t;

@@ -34,6 +34,7 @@
 
 #include <esp_err.h>
 #include <esp_log.h>
+#include <esp_random.h>
 #include <esp_system.h>
 #include <esp_wifi.h>
 #include <esp_now.h>
@@ -76,19 +77,25 @@ typedef struct {
     uint8_t     same_count;
 } key_t;
 
-static key_t s_keys[] = {
+static key_t student_keys[] = {
     { .gpio = GPIO_KEY1, .name = "KEY1", .vote = VOTE_UNDERSTAND,     .vote_name = "UNDERSTAND"     },
     { .gpio = GPIO_KEY2, .name = "KEY2", .vote = VOTE_UNSURE,         .vote_name = "UNSURE"         },
     { .gpio = GPIO_KEY3, .name = "KEY3", .vote = VOTE_NOT_UNDERSTAND, .vote_name = "NOT_UNDERSTAND" },
 };
 
-#define KEY_COUNT (sizeof(s_keys) / sizeof(s_keys[0]))
+static key_t teacher_keys[] = {
+    { .gpio = GPIO_KEY1, .name = "GREEN", .vote = SESSION_START, .vote_name = "START" },
+    { .gpio = GPIO_KEY3, .name = "RED", .vote = SESSION_END, .vote_name = "END" },
+};
+static key_t *s_keys;
+static size_t key_count;
+static int active_level;
 
 static uint32_t seq_cnt = 0;
 static uint8_t node_id;
 static esp_now_peer_info_t peer_info = {0};
 
-#ifndef TKV_USB_CONFIG
+#ifndef TKV_CUSTOM_ENTRY
 static esp_err_t load_node_id(uint8_t *id)
 {
     esp_err_t ret = nvs_flash_init_partition("student_cfg");
@@ -147,12 +154,12 @@ static void keys_init(void)
     gpio_config_t io_conf = {
         .pin_bit_mask = 0,
         .mode         = GPIO_MODE_INPUT,
-        .pull_up_en   = (BUTTON_ACTIVE_LEVEL ? GPIO_PULLUP_DISABLE : GPIO_PULLUP_ENABLE),
-        .pull_down_en = (BUTTON_ACTIVE_LEVEL ? GPIO_PULLDOWN_ENABLE : GPIO_PULLDOWN_DISABLE),
+        .pull_up_en   = (active_level ? GPIO_PULLUP_DISABLE : GPIO_PULLUP_ENABLE),
+        .pull_down_en = (active_level ? GPIO_PULLDOWN_ENABLE : GPIO_PULLDOWN_DISABLE),
         .intr_type    = GPIO_INTR_DISABLE,
     };
 
-    for (size_t i = 0; i < KEY_COUNT; i++) {
+    for (size_t i = 0; i < key_count; i++) {
         io_conf.pin_bit_mask |= (1ULL << s_keys[i].gpio);
     }
 
@@ -162,12 +169,12 @@ static void keys_init(void)
 static bool key_pressed_raw(const key_t *key)
 {
     int level = gpio_get_level(key->gpio);
-    return BUTTON_ACTIVE_LEVEL ? (level == 1) : (level == 0);
+    return level == active_level;
 }
 
 static void keys_init_state(void)
 {
-    for (size_t i = 0; i < KEY_COUNT; i++) {
+    for (size_t i = 0; i < key_count; i++) {
         bool raw = key_pressed_raw(&s_keys[i]);
         s_keys[i].last_raw   = raw;
         s_keys[i].stable     = raw;
@@ -181,7 +188,7 @@ static void keys_init_state(void)
 /* 轮询所有按键；返回后 s_keys[i].stable 是消抖后的状态 */
 static void keys_poll(void)
 {
-    for (size_t i = 0; i < KEY_COUNT; i++) {
+    for (size_t i = 0; i < key_count; i++) {
         key_t *key = &s_keys[i];
         bool raw = key_pressed_raw(key);
 
@@ -206,24 +213,26 @@ static void keys_poll(void)
  * 入口
  * ========================================================================= */
 
-void tkv_run_student(uint8_t id, const uint8_t gateway_mac[6])
+static void run_remote(uint8_t id, const uint8_t gateway_mac[6], key_t *keys,
+                       size_t count, int level)
 {
     node_id = id;
+    s_keys = keys;
+    key_count = count;
+    active_level = level;
     memcpy(gw_mac, gateway_mac, sizeof(gw_mac));
-    ESP_LOGI(TAG, "ThreeKeyVoter Student Node ID=%u (IDF %s)", node_id, esp_get_idf_version());
     ESP_LOGI(TAG, "gateway MAC: %02X:%02X:%02X:%02X:%02X:%02X  channel %d",
              gw_mac[0], gw_mac[1], gw_mac[2], gw_mac[3], gw_mac[4], gw_mac[5],
              ESPNOW_CHANNEL);
-    ESP_LOGI(TAG, "keys: KEY1=GPIO%d KEY2=GPIO%d KEY3=GPIO%d, active level=%s",
-             (int)GPIO_KEY1, (int)GPIO_KEY2, (int)GPIO_KEY3,
-             BUTTON_ACTIVE_LEVEL ? "HIGH" : "LOW");
-
     ESP_ERROR_CHECK(nvs_flash_init());
 
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_start());
+    if (id == TEACHER_NODE_ID) {
+        seq_cnt = esp_random();
+    }
     /* 显式设置信道：所有节点和网关必须一致，不要依赖默认值 */
     ESP_ERROR_CHECK(esp_wifi_set_channel(ESPNOW_CHANNEL, WIFI_SECOND_CHAN_NONE));
 
@@ -246,7 +255,7 @@ void tkv_run_student(uint8_t id, const uint8_t gateway_mac[6])
     TickType_t last_heartbeat = xTaskGetTickCount() - heartbeat_period;
     for (;;) {
         TickType_t now = xTaskGetTickCount();
-        if (now - last_heartbeat >= heartbeat_period) {
+        if (id != TEACHER_NODE_ID && now - last_heartbeat >= heartbeat_period) {
             send_vote_pkt(VOTE_HEARTBEAT);
             last_heartbeat = now;
         }
@@ -255,7 +264,25 @@ void tkv_run_student(uint8_t id, const uint8_t gateway_mac[6])
     }
 }
 
-#ifndef TKV_USB_CONFIG
+void tkv_run_student(uint8_t id, const uint8_t gateway_mac[6])
+{
+    ESP_LOGI(TAG, "ThreeKeyVoter Student Node ID=%u (IDF %s)", id, esp_get_idf_version());
+    ESP_LOGI(TAG, "keys: KEY1=GPIO%d KEY2=GPIO%d KEY3=GPIO%d, active level=%s",
+             GPIO_KEY1, GPIO_KEY2, GPIO_KEY3, BUTTON_ACTIVE_LEVEL ? "HIGH" : "LOW");
+    run_remote(id, gateway_mac, student_keys, sizeof(student_keys) / sizeof(student_keys[0]),
+               BUTTON_ACTIVE_LEVEL);
+}
+
+void tkv_run_teacher(const uint8_t gateway_mac[6], bool active_low)
+{
+    TAG = "teacher";
+    ESP_LOGI(TAG, "GREEN=GPIO%d START, RED=GPIO%d END, active level=%s",
+             GPIO_KEY1, GPIO_KEY3, active_low ? "LOW" : "HIGH");
+    run_remote(TEACHER_NODE_ID, gateway_mac, teacher_keys,
+               sizeof(teacher_keys) / sizeof(teacher_keys[0]), active_low ? 0 : 1);
+}
+
+#ifndef TKV_CUSTOM_ENTRY
 void app_main(void)
 {
     static const uint8_t default_gateway_mac[6] = {0xF8, 0x5B, 0x1B, 0x9B, 0xC9, 0xE8};

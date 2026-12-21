@@ -49,6 +49,7 @@ const char *tkv_parse_id_cfg(char *text, tkv_id_config_t *config)
 {
     tkv_id_config_t parsed = {0};
     int has_gateway_mac = 0;
+    bool has_button_active = false;
     if (strncmp(text, "\xEF\xBB\xBF", 3) == 0) {
         text += 3;
     }
@@ -78,8 +79,10 @@ const char *tkv_parse_id_cfg(char *text, tkv_id_config_t *config)
                 parsed.role = TKV_ROLE_GATEWAY;
             } else if (strcmp(value, "student") == 0) {
                 parsed.role = TKV_ROLE_STUDENT;
+            } else if (strcmp(value, "teacher") == 0) {
+                parsed.role = TKV_ROLE_TEACHER;
             } else {
-                return "Set role to gateway or student";
+                return "Set role to gateway, student or teacher";
             }
         } else if (strcmp(key, "node_id") == 0) {
             char *end;
@@ -93,6 +96,12 @@ const char *tkv_parse_id_cfg(char *text, tkv_id_config_t *config)
                 return "Invalid or duplicate gateway_mac";
             }
             has_gateway_mac = 1;
+        } else if (strcmp(key, "button_active") == 0) {
+            if (has_button_active || (strcmp(value, "high") != 0 && strcmp(value, "low") != 0)) {
+                return "Invalid or duplicate button_active";
+            }
+            has_button_active = true;
+            parsed.button_active_low = strcmp(value, "low") == 0;
         } else {
             return "Unknown configuration key";
         }
@@ -102,6 +111,12 @@ const char *tkv_parse_id_cfg(char *text, tkv_id_config_t *config)
     }
     if (parsed.role == TKV_ROLE_STUDENT && (!parsed.node_id || !has_gateway_mac)) {
         return "Student requires node_id and gateway_mac";
+    }
+    if (parsed.role == TKV_ROLE_TEACHER && !has_gateway_mac) {
+        return "Teacher requires gateway_mac";
+    }
+    if (has_button_active && parsed.role != TKV_ROLE_TEACHER) {
+        return "button_active is a teacher setting";
     }
     *config = parsed;
     return NULL;

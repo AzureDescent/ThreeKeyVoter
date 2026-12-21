@@ -1,0 +1,7 @@
+menu "ThreeKeyVoter teacher remote"
+
+    config TKV_TEACHER_GATEWAY_MAC
+        string "Gateway Wi-Fi STA MAC"
+        default "F8:5B:1B:9A:61:F0"
+
+endmenu
