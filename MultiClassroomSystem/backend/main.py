@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from pydantic import BaseModel
 from typing import Optional
 
-from database import Base, engine, get_db
+from database import Base, engine, get_db, SessionLocal
 from models import Classroom, Device, DataRecord, SystemSetting
 from fastapi.middleware.cors import CORSMiddleware
 import json
@@ -16,9 +16,52 @@ import asyncio
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
+def initialize_database():
+    db = SessionLocal()
+
+    try:
+        # 创建默认教室
+        classroom = db.query(Classroom).filter(
+            Classroom.classroom_code == "CLS-101"
+        ).first()
+
+        if not classroom:
+            classroom = Classroom(
+                classroom_code="CLS-101",
+                name="101 教室",
+                location="教学楼",
+                status="offline"
+            )
+            db.add(classroom)
+            db.commit()
+            db.refresh(classroom)
+
+        # 创建默认设备
+        device = db.query(Device).filter(
+            Device.device_code == "ENV-101-A"
+        ).first()
+
+        if not device:
+            device = Device(
+                device_code="ENV-101-A",
+                name="101教室数据采集设备",
+                classroom_id=classroom.id,
+                status="offline"
+            )
+            db.add(device)
+            db.commit()
+
+    except Exception as error:
+        db.rollback()
+        print("Database initialization error:", error)
+
+    finally:
+        db.close()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    initialize_database()
+
     status_task = asyncio.create_task(check_device_status())
 
     yield

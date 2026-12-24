@@ -16,8 +16,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const sendingStatus = document.getElementById("sendingStatus");
     const syncStatus = document.getElementById("syncStatus");
 
-    const CLASSROOM_CODE = "CLS-101";
-    const DEVICE_CODE = "ENV-101-A";
+    const params = new URLSearchParams(window.location.search);
+
+    const requestedClassroomCode = params.get("classroom");
+    const requestedDeviceCode = params.get("device");
 
     let classroom = null;
     let device = null;
@@ -76,7 +78,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const values = [
                 formatTime(record.created_at),
-                DEVICE_CODE,
+                device.device_code,
                 record.data_type || "--",
                 JSON.stringify(record.data_content || {}),
                 "已送达"
@@ -163,7 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
             await apiRequest("/data", {
                 method: "POST",
                 body: JSON.stringify({
-                    device_code: DEVICE_CODE,
+                    device_code: device.device_code,
                     data_type: "test",
                     data_content: {
                         message: "教室终端测试数据",
@@ -220,19 +222,25 @@ document.addEventListener("DOMContentLoaded", () => {
                 throw new Error("服务器不可用");
             }
 
-            classroom = classrooms.find(
-                item => item.classroom_code === CLASSROOM_CODE
-            );
+            classroom = requestedClassroomCode
+                ? classrooms.find(
+                item => item.classroom_code === requestedClassroomCode
+            )
+            : classrooms[0];
 
             if (!classroom) {
                 throw new Error("未找到对应教室");
             }
 
-            device = devices.find(
-                item =>
-                    item.device_code === DEVICE_CODE &&
-                    Number(item.classroom_id) === Number(classroom.id)
-            );
+            device = requestedDeviceCode
+                ? devices.find(
+                    item =>
+                        item.device_code === requestedDeviceCode &&
+                        Number(item.classroom_id) === Number(classroom.id)
+                )
+                : devices.find(
+                    item => Number(item.classroom_id) === Number(classroom.id)
+                );
 
             if (!device) {
                 throw new Error("未找到对应设备");
