@@ -1,8 +1,6 @@
 from fastapi import WebSocket, WebSocketDisconnect
 from fastapi import FastAPI, Depends, HTTPException
 from sqlalchemy.orm import Session
-from pydantic import BaseModel
-from typing import Optional
 
 from database import Base, engine, get_db, SessionLocal
 from models import Classroom, Device, DataRecord, SystemSetting
