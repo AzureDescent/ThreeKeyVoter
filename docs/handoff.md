@@ -9,6 +9,7 @@
 | 双键教师板 | ESP32-S3，MAC `14:C1:9F:3B:C1:18`。当前运行独立教师固件。GPIO16 绿键开始，GPIO18 红键结束，与学生按键模块一样高电平有效。 | UART `COM48` |
 | 本轮网关 | ESP32-S3，STA MAC `F8:5B:1B:9A:61:F0`，运行统一配置盘固件，`id.cfg` 为 `role=gateway`。 | 初装 UART `COM49`，演示用原生 USB CDC `COM51` |
 | 上一轮的 1 号学生板 | MAC `8C:45:98:8B:ED:A8`，之前实测使用 `role=student`、`node_id=1`，目标网关为 `F8:5B:1B:9B:C9:E8`。 | 原生 USB 曾枚举为 `COM45` |
+| 学生端 2（2026-12-24） | ESP32-S3，MAC `8C:45:98:8A:CF:B4`。已首次安装新版统一配置盘固件，`role=student`、`node_id=2`、`gateway_mac=F8:5B:1B:9A:61:F0`；绿/黄/红键 = GPIO35/37/39，高电平有效。 | UART `COM3`（以当前枚举为准）或原生 USB 配置盘 + CDC |
 
 本机串口号会随 Windows 枚举变化。要让 1 号学生板加入本轮网关，在其配置盘的 `id.cfg` 中将 `gateway_mac` 改为 `F8:5B:1B:9A:61:F0`，保存、安全弹出并重启。
 
@@ -37,7 +38,7 @@ red_gpio=16
 button_active=high
 ```
 
-解析规则：同一块板的按键 GPIO 必须互不相同；`green_gpio`/`red_gpio` 只用于教师端，三个学生映射项只用于学生端，`button_active` 可用于学生端和教师端（网关不能使用）。可用 GPIO 为 `1、2、4–18、21、38–42、47`，避开启动配置、原生 USB、Flash/PSRAM、UART 日志和板载灯引脚。保存后安全弹出并重启，启动日志会打印生效的映射，例如 `GREEN=GPIO18 START, RED=GPIO16 END` 或 `keys: UNDERSTAND=GPIO18 UNSURE=GPIO16 NOT_UNDERSTAND=GPIO17`。完整说明见[配置盘说明](../firmware/usb-config/README.md)。
+解析规则：同一块板的按键 GPIO 必须互不相同；`green_gpio`/`red_gpio` 只用于教师端，三个学生映射项只用于学生端，`button_active` 可用于学生端和教师端（网关不能使用）。可用 GPIO 为 `1、2、4–18、21、33–42、47`，避开启动配置、原生 USB、SPI Flash、UART 日志和板载灯引脚；`33–37` 仅在不使用 Octal PSRAM 的板卡上安全（本固件未启用 PSRAM，学生端 2 实际用 `35/37`）。保存后安全弹出并重启，启动日志会打印生效的映射，例如 `GREEN=GPIO18 START, RED=GPIO16 END` 或 `keys: UNDERSTAND=GPIO35 UNSURE=GPIO37 NOT_UNDERSTAND=GPIO39`。完整说明见[配置盘说明](../firmware/usb-config/README.md)。
 
 教师板当前已回滚到独立教师固件，**按当前决定保持现状、不再尝试把这块板切到统一固件**：教师板只作为黑盒使用，只要绿/红键控制和 ESP-NOW 控制帧功能正常即可，配置盘写入故障不阻塞教学使用。2026-12-21 的受控实机验证发现：回读 `tkv_config`（0x18a000–0x289fff）后，数据区 0x0–0xFAFFF 与 `teacher.bin` 完全一致，但末尾 0xFB000–0xFFFFF 的 wear-leveling 状态/配置区仍是旧卷内容（CRC `0xe6b9ae9f`、device `0x04cd199b`，而不是 `teacher.bin` 的 `0xea62e2f6`、`0xbc370171`）。因此该板上的配置卷并不一致：只刷统一应用后能启动，但挂载报 `No filesystem detected`，停在配置模式；随后单独补写 `0x285000` 起的 20 KiB WL 元数据也失败。详见下方“受控实机验证记录”。
 

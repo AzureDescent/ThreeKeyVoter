@@ -49,6 +49,24 @@ int main(void)
     assert(config.student_keys.not_understand_gpio == 17);
     assert(config.student_keys.active_low);
 
+    /* Student board 2: green/yellow/red keys are wired to GPIO35/37/39. */
+    char student_board2[] = "role=student\r\nnode_id=2\r\ngateway_mac=f8:5b:1b:9a:61:f0\r\n"
+                            "understand_gpio=35\r\nunsure_gpio=37\r\nnot_understand_gpio=39\r\n";
+    assert(tkv_parse_id_cfg(student_board2, &config) == NULL);
+    assert(config.student_keys.understand_gpio == 35);
+    assert(config.student_keys.unsure_gpio == 37);
+    assert(config.student_keys.not_understand_gpio == 39);
+    assert(!config.student_keys.active_low);
+
+    /* GPIO33-37 are usable when Octal PSRAM is not enabled. */
+    for (int gpio = 33; gpio <= 37; gpio++) {
+        char gpio_case[128];
+        snprintf(gpio_case, sizeof(gpio_case),
+                 "role=student\nnode_id=1\ngateway_mac=f8:5b:1b:9b:c9:e8\nunderstand_gpio=%d\n", gpio);
+        assert(tkv_parse_id_cfg(gpio_case, &config) == NULL);
+        assert(config.student_keys.understand_gpio == gpio);
+    }
+
     char teacher[] = "role=teacher\r\ngateway_mac=f8:5b:1b:9b:c9:e8\r\nbutton_active=low\r\n";
     assert(tkv_parse_id_cfg(teacher, &config) == NULL);
     assert(config.role == TKV_ROLE_TEACHER && config.teacher_keys.active_low);
@@ -90,6 +108,7 @@ int main(void)
                    "understand_gpio=16\nunsure_gpio=16");
     expect_invalid("role=student\nnode_id=1\ngateway_mac=f8:5b:1b:9b:c9:e8\nunderstand_gpio=19");
     expect_invalid("role=student\nnode_id=1\ngateway_mac=f8:5b:1b:9b:c9:e8\nunderstand_gpio=26");
+    expect_invalid("role=student\nnode_id=1\ngateway_mac=f8:5b:1b:9b:c9:e8\nunderstand_gpio=32");
     expect_invalid("role=student\nnode_id=1\ngateway_mac=f8:5b:1b:9b:c9:e8\nunderstand_gpio=43");
     expect_invalid("role=student\nnode_id=1\ngateway_mac=f8:5b:1b:9b:c9:e8\nunderstand_gpio=48");
     expect_invalid("role=student\nnode_id=1\ngateway_mac=f8:5b:1b:9b:c9:e8\nunderstand_gpio=GPIO16");

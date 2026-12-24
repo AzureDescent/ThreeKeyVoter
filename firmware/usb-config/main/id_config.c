@@ -45,13 +45,16 @@ static int parse_mac(const char *text, uint8_t mac[6])
     return nonzero != 0 && (mac[0] & 1) == 0;
 }
 
-/* A key may only use a GPIO that is free on the ESP32-S3 N16R8 boards.
+/* A key may only use a GPIO that is free on this board.
  * Excluded: 0/3/45/46 (strapping), 19/20 (native USB), 22-25 (absent),
- * 26-37 (flash/PSRAM), 43/44 (UART console) and 48 (status LED). */
+ * 26-32 (SPI flash), 43/44 (UART console) and 48 (status LED).
+ * 33-37 are only safe when the board does not use Octal PSRAM. This
+ * firmware leaves PSRAM disabled; student board 2 uses GPIO35/37, so
+ * 33-37 are accepted here (do not use them on a board with Octal PSRAM). */
 static bool is_free_key_gpio(int gpio)
 {
     return (gpio >= 1 && gpio <= 18 && gpio != 3) ||
-           gpio == 21 || (gpio >= 38 && gpio <= 42) || gpio == 47;
+           gpio == 21 || (gpio >= 33 && gpio <= 42) || gpio == 47;
 }
 
 static bool parse_gpio(const char *text, uint8_t *gpio)

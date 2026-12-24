@@ -33,7 +33,7 @@
 
 - 同一块板的各个按键必须使用不同的 GPIO。例如教师板接反时，要同时写 `green_gpio=18` 和 `red_gpio=16`，只写一个会和另一个默认值冲突。
 - `green_gpio`、`red_gpio` 只能用于 `role=teacher`；`understand_gpio`、`unsure_gpio`、`not_understand_gpio` 只能用于 `role=student`；`button_active` 可用于学生端和教师端，网关不能使用。
-- 按键 GPIO 可选：`1`、`2`、`4–18`、`21`、`38–42`、`47`。不要用 `0/3/45/46`（启动配置）、`19/20`（原生 USB）、`26–37`（Flash/PSRAM）、`43/44`（日志串口）和 `48`（板载 RGB 灯）。
+- 按键 GPIO 可选：`1`、`2`、`4–18`、`21`、`33–42`、`47`。不要用 `0/3/45/46`（启动配置）、`19/20`（原生 USB）、`26–32`（SPI Flash）、`43/44`（日志串口）和 `48`（板载 RGB 灯）。`33–37` 只有在不使用 Octal PSRAM 的板卡上才安全；本固件未启用 PSRAM，学生端 2 实际使用 `35/37`，若你的板卡启用了 Octal PSRAM 请不要占用这些引脚。
 - 改完保存、安全弹出并重启后，USB CDC/UART 启动日志会打印实际生效的映射，例如 `GREEN=GPIO18 START, RED=GPIO16 END` 或 `keys: UNDERSTAND=GPIO18 UNSURE=GPIO16 NOT_UNDERSTAND=GPIO17`。
 
 教师板接反时的完整示例：
