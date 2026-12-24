@@ -1,0 +1,181 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>数据记录 | 多教室管理系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<div class="app-container">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">M</div>
+            <div>
+                <h2>多教室管理系统</h2>
+                <span>管理控制平台</span>
+            </div>
+        </div>
+
+        <div class="nav-section">
+            <p class="nav-label">主菜单</p>
+            <a href="index.html" class="nav-link"><span>▦</span> 系统总览</a>
+            <a href="classrooms.html" class="nav-link"><span>▣</span> 教室管理</a>
+            <a href="live-monitoring.html" class="nav-link"><span>◉</span> 实时监控</a>
+            <a href="data-records.html" class="nav-link active"><span>▤</span> 数据记录</a>
+            <a href="device-management.html" class="nav-link"><span>▧</span> 设备管理</a>
+            <a href="settings.html" class="nav-link"><span>⚙</span> 系统设置</a>
+        </div>
+
+        <div class="sidebar-bottom">
+            <div class="network-mini">
+                <span class="status online"></span>
+                网络连接正常
+            </div>
+            <div class="profile">
+                <div class="profile-avatar">A</div>
+                <div>
+                    <strong>系统管理员</strong>
+                    <small>管理员账户</small>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div class="breadcrumb">
+                管理平台 / <strong>数据记录</strong>
+            </div>
+            <div class="server-status">
+                <span class="status online"></span>
+                服务器运行正常
+            </div>
+        </header>
+
+        <section class="page-content">
+
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">数据管理中心</p>
+                    <h1>数据记录</h1>
+                    <p>查看、搜索和导出各教室上传的数据记录。</p>
+                </div>
+                <div class="date-display">
+                    <span class="live-badge">数据记录</span>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>记录总数</span>
+                        <div class="stat-icon purple">▤</div>
+                    </div>
+                    <h2 id="totalRecords">0</h2>
+                    <small>系统累计记录</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>今日记录</span>
+                        <div class="stat-icon green">↗</div>
+                    </div>
+                    <h2 id="todayRecords">0</h2>
+                    <small>今日新增记录</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>同步成功</span>
+                        <div class="stat-icon blue">✓</div>
+                    </div>
+                    <h2 id="successRecords">0</h2>
+                    <small>成功保存的数据</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>同步异常</span>
+                        <div class="stat-icon red">!</div>
+                    </div>
+                    <h2 id="failedRecords">—</h2>
+                    <small>暂未提供异常统计</small>
+                </div>
+
+            </div>
+
+            <div class="table-card records-card">
+
+                <div class="table-heading">
+                    <div>
+                        <h2>数据记录列表</h2>
+                        <p>所有教室的数据上传历史</p>
+                    </div>
+
+                    <button class="primary-button" id="exportBtn">
+                        ↓ 导出 CSV
+                    </button>
+                </div>
+
+                <div class="records-toolbar">
+
+                    <input
+                        type="text"
+                        id="recordSearch"
+                        placeholder="搜索教室名称或设备编号..."
+                    >
+
+                    <select id="recordStatus">
+                        <option value="all">全部状态</option>
+                        <option value="success">同步成功</option>
+                    </select>
+
+                    <input type="date" id="recordDate">
+
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="records-table">
+                        <thead>
+                            <tr>
+                                <th>记录编号</th>
+                                <th>教室名称</th>
+                                <th>设备编号</th>
+                                <th>数据内容</th>
+                                <th>接收时间</th>
+                                <th>同步状态</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="recordsTableBody">
+                            <tr>
+                                <td colspan="6" style="text-align:center; padding:30px;">
+                                    正在加载数据...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="records-footer">
+                    <span id="recordCount">正在加载记录...</span>
+                    <span>数据来自中央服务器</span>
+                </div>
+
+            </div>
+
+        </section>
+    </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/data-records.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,205 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实时监控 | 多教室管理系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<div class="app-container">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">M</div>
+            <div>
+                <h2>多教室管理系统</h2>
+                <span>管理控制平台</span>
+            </div>
+        </div>
+
+        <div class="nav-section">
+            <p class="nav-label">主菜单</p>
+
+            <a href="index.html" class="nav-link">
+                <span>▦</span> 系统总览
+            </a>
+
+            <a href="classrooms.html" class="nav-link">
+                <span>▣</span> 教室管理
+            </a>
+
+            <a href="live-monitoring.html" class="nav-link active">
+                <span>◉</span> 实时监控
+            </a>
+
+            <a href="data-records.html" class="nav-link">
+                <span>▤</span> 数据记录
+            </a>
+
+            <a href="device-management.html" class="nav-link">
+                <span>▧</span> 设备管理
+            </a>
+
+            <a href="settings.html" class="nav-link">
+                <span>⚙</span> 系统设置
+            </a>
+        </div>
+
+        <div class="sidebar-bottom">
+            <div class="network-mini">
+                <span class="status online"></span>
+                网络连接正常
+            </div>
+            <div class="profile">
+                <div class="profile-avatar">A</div>
+                <div>
+                    <strong>系统管理员</strong>
+                    <small>管理员账户</small>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div class="breadcrumb">
+                管理平台 / <strong>实时监控</strong>
+            </div>
+
+            <div class="server-status">
+                <span class="status online"></span>
+                服务器运行正常
+            </div>
+        </header>
+
+        <section class="page-content">
+
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">实时数据中心</p>
+                    <h1>实时监控</h1>
+                    <p>查看各教室的实时连接状态与数据同步情况。</p>
+                </div>
+
+                <div class="date-display">
+                    <span class="live-badge">● 实时更新</span>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>教室总数</span>
+                        <div class="stat-icon purple">▣</div>
+                    </div>
+                    <h2 id="totalClassrooms">0</h2>
+                    <small>已接入系统的教室</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>在线教室</span>
+                        <div class="stat-icon green">✓</div>
+                    </div>
+                    <h2 id="onlineClassrooms">0</h2>
+                    <small>当前正常连接</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>离线教室</span>
+                        <div class="stat-icon red">!</div>
+                    </div>
+                    <h2 id="offlineClassrooms">0</h2>
+                    <small>当前连接中断</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>数据同步率</span>
+                        <div class="stat-icon blue">↻</div>
+                    </div>
+                    <h2 id="syncRate">—</h2>
+                    <small>暂未提供同步率统计</small>
+                </div>
+
+            </div>
+
+            <div class="table-card monitoring-table-card">
+
+                <div class="table-heading">
+                    <div>
+                        <h2>教室实时状态</h2>
+                        <p>查看每个教室的连接与数据状态</p>
+                    </div>
+                </div>
+
+                <div class="monitoring-toolbar">
+                    <div class="monitoring-search">
+                        <input
+                            type="text"
+                            id="monitorSearch"
+                            placeholder="搜索教室名称或设备编号..."
+                        >
+                    </div>
+
+                    <select id="monitorFilter">
+                        <option value="all">全部状态</option>
+                        <option value="online">在线</option>
+                        <option value="offline">离线</option>
+                    </select>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="monitoring-table">
+                        <thead>
+                            <tr>
+                                <th>教室名称</th>
+                                <th>设备编号</th>
+                                <th>连接状态</th>
+                                <th>数据同步状态</th>
+                                <th>最后更新时间</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="monitorTableBody">
+                            <tr>
+                                <td colspan="5" style="text-align:center; padding:30px;">
+                                    正在加载数据...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="monitoring-footer">
+                    <span id="monitorCount">正在加载教室信息...</span>
+                    <span>数据来自中央服务器</span>
+                </div>
+
+            </div>
+
+            <div class="monitoring-network-card">
+                <div class="monitoring-network-icon">⌁</div>
+                <div>
+                    <h3>网络连接信息</h3>
+                    <p>系统通过局域网与各教室终端进行数据通信。</p>
+                    <span class="status online">服务器连接正常</span>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/live-monitoring.js"></script>
+
+</body>
+</html>
