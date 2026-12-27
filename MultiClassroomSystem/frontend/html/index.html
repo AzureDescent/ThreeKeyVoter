@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统总览 | 多教室管理系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<div class="app-container">
+
+    <!-- 侧边导航栏 -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">M</div>
+            <div>
+                <h3>多教室管理系统</h3>
+                <span>Multi-Classroom System</span>
+            </div>
+        </div>
+
+        <div class="nav-section">
+            <p class="nav-label">工作空间</p>
+
+            <a href="index.html" class="nav-link active">
+                <span>▦</span> 系统总览
+            </a>
+
+            <a href="classrooms.html" class="nav-link">
+                <span>▣</span> 教室管理
+            </a>
+
+            <a href="live-monitoring.html" class="nav-link">
+                <span>⌁</span> 实时监控
+            </a>
+
+            <a href="data-records.html" class="nav-link">
+                <span>▤</span> 数据记录
+            </a>
+
+            <a href="device-management.html" class="nav-link">
+                <span>▣</span> 设备管理
+            </a>
+
+            <a href="settings.html" class="nav-link">
+                <span>⚙</span> 系统设置
+            </a>
+        </div>
+
+        <div class="sidebar-bottom">
+
+            <div class="network-mini">
+                <span class="status-dot"></span>
+                <div>
+                    <strong>校园局域网</strong>
+                    <small>中央服务器连接正常</small>
+                </div>
+            </div>
+
+            <div class="profile">
+                <div class="avatar">A</div>
+                <div>
+                    <strong>系统管理员</strong>
+                    <small>学校管理中心</small>
+                </div>
+            </div>
+
+        </div>
+    </aside>
+
+
+    <!-- 主内容区域 -->
+    <main class="main-content">
+
+        <!-- 顶部导航栏 -->
+        <header class="topbar">
+
+            <div class="breadcrumb">
+                工作空间 <span>›</span> 系统总览
+            </div>
+
+            <div class="server-status">
+                <span class="status-dot"></span>
+                服务器运行正常
+            </div>
+
+        </header>
+
+
+        <div class="page-content">
+
+            <!-- 页面标题 -->
+            <div class="page-heading">
+
+                <div>
+                    <p class="eyebrow" id="current-date">
+                        2026年12月17日 星期四
+                    </p>
+
+                    <h1>教室运行总览</h1>
+
+                    <p>
+                        实时查看校园局域网内所有教室的连接状态及数据情况。
+                    </p>
+                </div>
+
+                <div class="date-display">
+                    ▦ <span id="date-label">2026年12月17日</span>
+                </div>
+
+            </div>
+
+
+            <!-- 数据统计卡片 -->
+            <section class="stats-grid">
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>教室总数</span>
+                        <div class="stat-icon purple">▣</div>
+                    </div>
+
+                    <h2 id="total-classrooms">12</h2>
+                    <small>已注册的教室数量</small>
+                </div>
+
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>在线教室</span>
+                        <div class="stat-icon green">⌁</div>
+                    </div>
+
+                    <h2 id="online-classrooms">10</h2>
+                    <small>占教室总数的 83%</small>
+                </div>
+
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>离线教室</span>
+                        <div class="stat-icon red">×</div>
+                    </div>
+
+                    <h2 id="offline-classrooms">2</h2>
+                    <small>请检查设备连接状态</small>
+                </div>
+
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>已连接设备</span>
+                        <div class="stat-icon blue">▣</div>
+                    </div>
+
+                    <h2 id="total-devices">28</h2>
+                    <small>分布于 10 间在线教室</small>
+                </div>
+
+            </section>
+
+
+            <!-- 网络状态与实时数据 -->
+            <section class="overview-grid">
+
+                <!-- 网络状态 -->
+                <div class="network-card">
+
+                    <div class="network-title">
+                        ◉ 网络状态
+                    </div>
+
+                    <h2>校园局域网</h2>
+
+                    <p>
+                        所有教室终端通过局域网连接至中央服务器。
+                    </p>
+
+                    <div class="server-reachable">
+                        <span class="status-dot"></span>
+                        服务器连接正常
+                    </div>
+
+                    <div class="server-address">
+                        <span>服务器地址</span>
+                        <strong>192.168.1.10</strong>
+                    </div>
+
+                </div>
+
+
+                <!-- 数据图表 -->
+              <div class="chart-card">
+
+                <div class="card-heading">
+                    <div>
+                        <h3>实时数据接收</h3>
+                        <p>所有教室每分钟上传的数据量</p>
+                    </div>
+
+                    <span class="live-badge">
+                        <span class="status-dot"></span>
+                        实时更新
+                    </span>
+                </div>
+
+                <div class="chart-container">
+                    <svg id="data-chart" viewBox="0 0 700 150"
+                        preserveAspectRatio="none">
+
+                        <defs>
+                            <linearGradient id="chartGradient"
+                                            x1="0" y1="0"
+                                            x2="0" y2="1">
+                                <stop offset="0%"
+                                    stop-color="#8170e8"
+                                    stop-opacity=".25"/>
+                                <stop offset="100%"
+                                    stop-color="#8170e8"
+                                    stop-opacity="0"/>
+                            </linearGradient>
+                        </defs>
+
+                        <path id="chart-area" class="chart-area" d=""/>
+                        <path id="chart-line" class="chart-line" d=""/>
+
+                    </svg>
+                </div>
+
+                <div class="chart-labels" id="chart-labels">
+                    <span>--:--</span>
+                    <span>--:--</span>
+                    <span>--:--</span>
+                    <span>--:--</span>
+                    <span>--:--</span>
+                    <span>--:--</span>
+                    <span>--:--</span>
+                </div>
+
+            </div>
+
+            </section>
+
+
+            <!-- 教室连接列表 -->
+            <section class="table-card">
+
+                <div class="table-heading">
+
+                    <div>
+                        <h3>教室连接状态</h3>
+                        <p>查看各教室的连接状态及最新接收的数据。</p>
+                    </div>
+
+                    <a href="classrooms.html" class="view-all">
+                        查看全部教室 →
+                    </a>
+
+                </div>
+
+
+                <div class="table-wrapper">
+
+                    <table>
+
+                        <thead>
+                            <tr>
+                                <th>教室名称</th>
+                                <th>连接状态</th>
+                                <th>设备信息</th>
+                                <th>最后活动时间</th>
+                                <th>最新接收数据</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+
+
+                        <tbody id="classroom-table">
+
+                            <tr>
+                                <td>
+                                    <strong>101教室</strong>
+                                    <small>CLS-101</small>
+                                </td>
+
+                                <td>
+                                    <span class="status online">● 在线</span>
+                                </td>
+
+                                <td>3 台设备</td>
+                                <td>刚刚</td>
+                                <td>24.6 °C · 48% RH</td>
+                                <td>›</td>
+                            </tr>
+
+
+                            <tr>
+                                <td>
+                                    <strong>102教室</strong>
+                                    <small>CLS-102</small>
+                                </td>
+
+                                <td>
+                                    <span class="status online">● 在线</span>
+                                </td>
+
+                                <td>2 台设备</td>
+                                <td>8 秒前</td>
+                                <td>23.8 °C · 51% RH</td>
+                                <td>›</td>
+                            </tr>
+
+
+                            <tr>
+                                <td>
+                                    <strong>科学实验室</strong>
+                                    <small>CLS-103</small>
+                                </td>
+
+                                <td>
+                                    <span class="status online">● 在线</span>
+                                </td>
+
+                                <td>4 台设备</td>
+                                <td>12 秒前</td>
+                                <td>25.1 °C · 46% RH</td>
+                                <td>›</td>
+                            </tr>
+
+
+                            <tr>
+                                <td>
+                                    <strong>204教室</strong>
+                                    <small>CLS-204</small>
+                                </td>
+
+                                <td>
+                                    <span class="status offline">● 离线</span>
+                                </td>
+
+                                <td>0 台已连接</td>
+                                <td>38 分钟前</td>
+                                <td>22.7 °C · 55% RH</td>
+                                <td>›</td>
+                            </tr>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+
+                <div class="table-footer">
+                    最近同步时间：10:30:24 · 校园局域网时间
+                </div>
+
+            </section>
+
+        </div>
+
+    </main>
+
+</div>
+
+
+<script src="../js/dashboard.js"></script>
+<script src="../js/api.js"></script>
+
+</body>
+</html>

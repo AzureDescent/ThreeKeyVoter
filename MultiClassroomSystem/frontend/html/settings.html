@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统设置 | 多教室管理系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<div class="app-container">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">M</div>
+            <div>
+                <h2>多教室管理系统</h2>
+                <span>管理控制平台</span>
+            </div>
+        </div>
+
+        <div class="nav-section">
+            <p class="nav-label">主菜单</p>
+            <a href="index.html" class="nav-link"><span>▦</span> 系统总览</a>
+            <a href="classrooms.html" class="nav-link"><span>▣</span> 教室管理</a>
+            <a href="live-monitoring.html" class="nav-link"><span>◉</span> 实时监控</a>
+            <a href="data-records.html" class="nav-link"><span>▤</span> 数据记录</a>
+            <a href="device-management.html" class="nav-link"><span>▧</span> 设备管理</a>
+            <a href="settings.html" class="nav-link active"><span>⚙</span> 系统设置</a>
+        </div>
+
+        <div class="sidebar-bottom">
+            <div class="network-mini">
+                <span class="status online"></span>
+                网络连接正常
+            </div>
+            <div class="profile">
+                <div class="profile-avatar">A</div>
+                <div>
+                    <strong>系统管理员</strong>
+                    <small>管理员账户</small>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div class="breadcrumb">
+                管理平台 / <strong>系统设置</strong>
+            </div>
+            <div class="server-status">
+                <span class="status online"></span>
+                服务器运行正常
+            </div>
+        </header>
+
+        <section class="page-content">
+
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">系统配置中心</p>
+                    <h1>系统设置</h1>
+                    <p>管理系统基本信息、网络连接和数据同步配置。</p>
+                </div>
+            </div>
+
+            <!-- 基本信息 -->
+            <div class="settings-card">
+                <div class="settings-heading">
+                    <div>
+                        <h2>基本信息</h2>
+                        <p>配置系统的基本信息</p>
+                    </div>
+                    <span class="settings-icon">▣</span>
+                </div>
+
+                <form id="basicSettingsForm">
+                    <div class="settings-grid">
+                        <div class="settings-field">
+                            <label for="systemName">系统名称</label>
+                            <input type="text" id="systemName"
+                                   value="多教室管理系统">
+                        </div>
+
+                        <div class="settings-field">
+                            <label for="adminName">管理员名称</label>
+                            <input type="text" id="adminName"
+                                   value="系统管理员">
+                        </div>
+
+                        <div class="settings-field">
+                            <label for="language">系统语言</label>
+                            <select id="language">
+                                <option value="zh-CN">简体中文</option>
+                                <option value="en">English</option>
+                            </select>
+                        </div>
+
+                        <div class="settings-field">
+                            <label for="timeZone">系统时区</label>
+                            <select id="timeZone">
+                                <option value="Asia/Shanghai">中国标准时间 (UTC+8)</option>
+                                <option value="Asia/Ulaanbaatar">乌兰巴托时间</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="primary-button settings-save">
+                        保存基本设置
+                    </button>
+                </form>
+            </div>
+
+            <!-- 网络配置 -->
+            <div class="settings-card">
+                <div class="settings-heading">
+                    <div>
+                        <h2>网络配置</h2>
+                        <p>配置服务器与教室终端之间的网络连接</p>
+                    </div>
+                    <span class="settings-icon">⌁</span>
+                </div>
+
+                <form id="networkSettingsForm">
+                    <div class="settings-grid">
+                        <div class="settings-field">
+                            <label for="serverAddress">服务器地址</label>
+                            <input type="text" id="serverAddress"
+                                   value="192.168.1.100">
+                        </div>
+
+                        <div class="settings-field">
+                            <label for="serverPort">服务器端口</label>
+                            <input type="number" id="serverPort"
+                                   value="8000">
+                        </div>
+
+                        <div class="settings-field">
+                            <label for="connectionMode">连接方式</label>
+                            <select id="connectionMode">
+                                <option value="lan">局域网连接</option>
+                                <option value="wifi">无线网络连接</option>
+                            </select>
+                        </div>
+
+                        <div class="settings-field">
+                            <label>网络状态</label>
+                            <div class="settings-status">
+                                <span class="status online"></span>
+                                连接正常
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="primary-button settings-save">
+                        保存网络配置
+                    </button>
+                </form>
+            </div>
+
+            <!-- 数据同步 -->
+            <div class="settings-card">
+                <div class="settings-heading">
+                    <div>
+                        <h2>数据同步设置</h2>
+                        <p>配置数据接收与同步规则</p>
+                    </div>
+                    <span class="settings-icon">↻</span>
+                </div>
+
+                <div class="settings-options">
+
+                    <div class="setting-option">
+                        <div>
+                            <strong>自动数据同步</strong>
+                            <p>自动接收并同步各教室上传的数据</p>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="autoSync" checked>
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-option">
+                        <div>
+                            <strong>异常连接提醒</strong>
+                            <p>设备连接中断时显示系统提醒</p>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="connectionAlert" checked>
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-option">
+                        <div>
+                            <strong>自动保存数据记录</strong>
+                            <p>自动保存接收到的数据记录</p>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="autoSave" checked>
+                            <span class="switch-slider"></span>
+                        </label>
+                    </div>
+
+                </div>
+
+                <button type="button" class="primary-button settings-save"
+                        id="saveSyncSettings">
+                    保存同步设置
+                </button>
+            </div>
+
+            <!-- 系统信息 -->
+            <div class="settings-card system-info-card">
+                <div class="settings-heading">
+                    <div>
+                        <h2>系统信息</h2>
+                        <p>当前系统运行信息</p>
+                    </div>
+                    <span class="settings-icon">ⓘ</span>
+                </div>
+
+                <div class="system-info-list">
+                    <div>
+                        <span>系统名称</span>
+                        <strong>多教室管理系统</strong>
+                    </div>
+                    <div>
+                        <span>系统版本</span>
+                        <strong>1.0.0</strong>
+                    </div>
+                    <div>
+                        <span>运行状态</span>
+                        <strong class="green-text">正常运行</strong>
+                    </div>
+                    <div>
+                        <span>服务器连接</span>
+                        <strong class="green-text">已连接</strong>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+</div>
+<script src="../js/api.js"></script>
+<script src="../js/settings.js"></script>
+</body>
+</html>

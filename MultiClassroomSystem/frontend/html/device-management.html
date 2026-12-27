@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设备管理 | 多教室管理系统</title>
+    <link rel="stylesheet" href="../css/style.css">
+</head>
+<body>
+
+<div class="app-container">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon">M</div>
+            <div>
+                <h2>多教室管理系统</h2>
+                <span>管理控制平台</span>
+            </div>
+        </div>
+
+        <div class="nav-section">
+            <p class="nav-label">主菜单</p>
+            <a href="index.html" class="nav-link"><span>▦</span> 系统总览</a>
+            <a href="classrooms.html" class="nav-link"><span>▣</span> 教室管理</a>
+            <a href="live-monitoring.html" class="nav-link"><span>◉</span> 实时监控</a>
+            <a href="data-records.html" class="nav-link"><span>▤</span> 数据记录</a>
+            <a href="device-management.html" class="nav-link active"><span>▧</span> 设备管理</a>
+            <a href="settings.html" class="nav-link"><span>⚙</span> 系统设置</a>
+        </div>
+
+        <div class="sidebar-bottom">
+            <div class="network-mini">
+                <span class="status online"></span>
+                网络连接正常
+            </div>
+            <div class="profile">
+                <div class="profile-avatar">A</div>
+                <div>
+                    <strong>系统管理员</strong>
+                    <small>管理员账户</small>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <main class="main-content">
+
+        <header class="topbar">
+            <div class="breadcrumb">
+                管理平台 / <strong>设备管理</strong>
+            </div>
+            <div class="server-status">
+                <span class="status online"></span>
+                服务器运行正常
+            </div>
+        </header>
+
+        <section class="page-content">
+
+            <div class="page-heading">
+                <div>
+                    <p class="eyebrow">设备管理中心</p>
+                    <h1>设备管理</h1>
+                    <p>管理教室终端设备，查看设备状态与连接信息。</p>
+                </div>
+                <div class="date-display">
+                    <span class="live-badge">设备管理</span>
+                </div>
+            </div>
+
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>设备总数</span>
+                        <div class="stat-icon purple">▧</div>
+                    </div>
+                    <h2 id="totalDevices">0</h2>
+                    <small>已登记设备</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>在线设备</span>
+                        <div class="stat-icon green">✓</div>
+                    </div>
+                    <h2 id="onlineDevices">0</h2>
+                    <small>正常连接</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>离线设备</span>
+                        <div class="stat-icon red">!</div>
+                    </div>
+                    <h2 id="offlineDevices">0</h2>
+                    <small>连接中断</small>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-top">
+                        <span>设备类型</span>
+                        <div class="stat-icon blue">▦</div>
+                    </div>
+                    <h2 id="deviceTypes">0</h2>
+                    <small>网关与教室终端</small>
+                </div>
+
+            </div>
+
+            <div class="table-card devices-card">
+
+                <div class="table-heading">
+                    <div>
+                        <h2>设备列表</h2>
+                        <p>查看和管理已接入系统的设备</p>
+                    </div>
+
+                    <button class="primary-button" id="addDeviceBtn">
+                        + 添加设备
+                    </button>
+                </div>
+
+                <div class="devices-toolbar">
+                    <input
+                        type="text"
+                        id="deviceSearch"
+                        placeholder="搜索设备名称或设备编号..."
+                    >
+
+                    <select id="deviceFilter">
+                        <option value="all">全部状态</option>
+                        <option value="online">在线</option>
+                        <option value="offline">离线</option>
+                    </select>
+                </div>
+
+                <div class="table-wrapper">
+                    <table class="devices-table">
+                        <thead>
+                            <tr>
+                                <th>设备名称</th>
+                                <th>设备编号</th>
+                                <th>所属教室</th>
+                                <th>设备类型</th>
+                                <th>连接状态</th>
+                                <th>最后更新时间</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="deviceTableBody">
+
+                            <tr data-status="online">
+                                <td>教室终端 01</td>
+                                <td>DEV-001</td>
+                                <td>第一教学楼 101</td>
+                                <td>教室终端</td>
+                                <td><span class="status online">在线</span></td>
+                                <td>刚刚</td>
+                                <td><button class="table-action">查看</button></td>
+                            </tr>
+
+                            <tr data-status="online">
+                                <td>教室终端 02</td>
+                                <td>DEV-002</td>
+                                <td>第一教学楼 102</td>
+                                <td>教室终端</td>
+                                <td><span class="status online">在线</span></td>
+                                <td>1分钟前</td>
+                                <td><button class="table-action">查看</button></td>
+                            </tr>
+
+                            <tr data-status="offline">
+                                <td>教室终端 03</td>
+                                <td>DEV-003</td>
+                                <td>第一教学楼 103</td>
+                                <td>教室终端</td>
+                                <td><span class="status offline">离线</span></td>
+                                <td>15分钟前</td>
+                                <td><button class="table-action">查看</button></td>
+                            </tr>
+
+                            <tr data-status="online">
+                                <td>中央网关 01</td>
+                                <td>GW-001</td>
+                                <td>系统服务器</td>
+                                <td>网络网关</td>
+                                <td><span class="status online">在线</span></td>
+                                <td>刚刚</td>
+                                <td><button class="table-action">查看</button></td>
+                            </tr>
+
+                            <tr data-status="offline">
+                                <td>教室终端 04</td>
+                                <td>DEV-004</td>
+                                <td>第二教学楼 201</td>
+                                <td>教室终端</td>
+                                <td><span class="status offline">离线</span></td>
+                                <td>20分钟前</td>
+                                <td><button class="table-action">查看</button></td>
+                            </tr>
+
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="devices-footer">
+                    <span id="deviceCount">共 5 台设备</span>
+                   <span>数据来自中央服务器</span>
+                </div>
+
+            </div>
+
+            <!-- 添加设备弹窗 -->
+            <div class="device-modal" id="deviceModal">
+                <div class="device-modal-content">
+
+                    <div class="device-modal-header">
+                        <h2>添加新设备</h2>
+                        <button id="closeModalBtn">×</button>
+                    </div>
+
+                    <form id="deviceForm">
+
+                        <label>设备名称</label>
+                        <input type="text" id="newDeviceName" required
+                               placeholder="请输入设备名称">
+
+                        <label>设备编号</label>
+                        <input type="text" id="newDeviceId" required
+                               placeholder="例如：DEV-005">
+                        <label>所属教室</label>
+                        <select id="newDeviceRoom" required>
+                            <option value="">请选择所属教室</option>
+                        </select>
+                        <div class="device-modal-actions">
+                            <button type="button" id="cancelDeviceBtn">
+                                取消
+                            </button>
+                            <button type="submit" class="primary-button">
+                                保存设备
+                            </button>
+                        </div>
+
+                    </form>
+                </div>
+            </div>
+
+        </section>
+    </main>
+</div>
+
+<script src="../js/api.js"></script>
+<script src="../js/device-management.js"></script>
+</body>
+</html>
